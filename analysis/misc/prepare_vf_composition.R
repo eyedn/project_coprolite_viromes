@@ -48,3 +48,44 @@ prepare.vf.composition <- function(units, vf, category.names,
            mapping = if (mapped.only) "mapped_only" else "mapped_inclusive",
            layout = layout.name)
 }
+
+
+# complete the same group and lifestyle grid for every selection
+vf.group.order <- function(units, group) {
+  if (group == "category") return(c("pal", "pre", "ind"))
+  origins <- c("AUT", "AWC", "BMS", "ZAF", "ZAP", "FJI", "MDG",
+               "MEX", "NPL", "PER", "TZA", "CHN", "DNK", "ESP", "USA")
+  c(origins, sort(setdiff(unique(units$origin), origins)))
+}
+
+
+prepare.vf.presence <- function(units, vf, group = c("category", "origin"),
+                                 separate = FALSE) {
+  group <- match.arg(group)
+  group.order <- vf.group.order(units, group)
+  layout.name <- paste0(group, if (separate) "_lifestyle" else "_pooled")
+  population <- units %>%
+    filter(lifestyle %in% c("lytic", "temperate"))
+  present <- vf %>% filter(vf.category != "Unmapped VF category") %>%
+    distinct(sample.id, contig.id) %>% mutate(present = TRUE)
+  counts <- population %>% left_join(present,
+    by = c("sample.id", "contig.id"), relationship = "many-to-one") %>%
+    transmute(group = .data[[group]],
+              lifestyle = if (separate) lifestyle else "all",
+              status = if_else(replace_na(present, FALSE), "Present", "Absent")) %>%
+    count(group, lifestyle, status, name = "unit.count")
+  crossing(group = group.order,
+           lifestyle = if (separate) c("lytic", "temperate") else "all",
+           status = c("Present", "Absent")) %>%
+    left_join(counts, by = c("group", "lifestyle", "status")) %>%
+    mutate(unit.count = replace_na(unit.count, 0L)) %>%
+    group_by(group, lifestyle) %>%
+    mutate(total.units = sum(unit.count), empty.group = total.units == 0,
+           proportion = unit.count / pmax(total.units, 1L)) %>% ungroup() %>%
+    mutate(group = factor(group, group.order),
+           lifestyle = factor(lifestyle,
+             if (separate) c("lytic", "temperate") else "all",
+             if (separate) c("Lytic", "Temperate") else "All"),
+           status = factor(status, c("Present", "Absent")),
+           layout = layout.name) %>% arrange(group, lifestyle, status)
+}

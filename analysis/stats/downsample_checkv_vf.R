@@ -90,6 +90,42 @@ downsample.checkv.vf <- function(stats, vf, category.names,
               mean.category.orfs = mean(category.orfs),
               empty.draws = sum(total.vf.orfs == 0), iterations = n(),
               .groups = "drop")
+  mapped <- vf %>% filter(vf.category != "Unmapped VF category") %>%
+    distinct(checkv.filter, genome.id) %>% mutate(present = TRUE)
+  presence.counts <- selected %>% left_join(mapped,
+    by = c("checkv.filter", "genome.id"), relationship = "many-to-one") %>%
+    mutate(status = if_else(replace_na(present, FALSE), "Present", "Absent")) %>%
+    count(iteration, category, lifestyle, status, name = "unit.count")
+  presence <- crossing(iteration = seq_len(iterations),
+    category = c("pal", "pre", "ind"),
+    lifestyle = c("all", "lytic", "temperate"),
+    status = c("Present", "Absent")) %>%
+    left_join(presence.counts,
+      by = c("iteration", "category", "lifestyle", "status")) %>%
+    mutate(unit.count = replace_na(unit.count, 0L)) %>%
+    group_by(iteration, category, lifestyle) %>%
+    mutate(total.units = sum(unit.count), empty.group = total.units == 0,
+           proportion = unit.count / pmax(total.units, 1L)) %>% ungroup() %>%
+    mutate(category = factor(category, c("pal", "pre", "ind")),
+      lifestyle = factor(lifestyle, c("all", "lytic", "temperate"),
+                         c("All", "Lytic", "Temperate")),
+      status = factor(status, c("Present", "Absent"))) %>%
+    arrange(iteration, category, lifestyle, status)
+  presence.summary <- presence %>% group_by(category, lifestyle, status) %>%
+    summarise(mean = mean(proportion), median = median(proportion),
+      lower = quantile(proportion, .025), upper = quantile(proportion, .975),
+      mean.count = mean(unit.count), mean.total.units = mean(total.units),
+      empty.draws = sum(empty.group), iterations = n(), .groups = "drop")
   list(selections = selections, iterations = draws, summary = summary,
-       example = filter(draws, iteration == 1L))
+       example = filter(draws, iteration == 1L),
+       presence.iterations = presence, presence.summary = presence.summary,
+       sizes = selections %>% count(iteration, category, lifestyle,
+                                     name = "selected"),
+       settings = tibble(seed = seed, iterations = iterations, lytic = lytic,
+         temperate = temperate, paleo.lytic = paleo.lytic,
+         paleo.temperate = paleo.temperate,
+         sampling.order = "category pal pre ind/lifestyle lytic temperate/iteration",
+         pool.order = "category/lifestyle/genome.id",
+         rng.kind = paste(RNGkind(), collapse = ";"),
+         r.version = R.version.string))
 }

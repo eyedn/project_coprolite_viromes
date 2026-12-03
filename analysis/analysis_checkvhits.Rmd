@@ -19,6 +19,7 @@ knitr::opts_chunk$set(root.dir = BASE.DIR)
 
 library(tidyverse)
 for (helper in c(
+  "misc/figure_output_paths.R",
   "misc/validate_vf_pool.R",
   "misc/normalize_checkv_lifestyle.R",
   "misc/prepare_checkv_vf_categories.R",
@@ -38,9 +39,12 @@ data.dir <-
   "~/Documents/ucla/research/project_coprolite_viromes_NOT_CODE/data/20261019"
 figs.dir <- getOption(
   "coprolite.figs.dir",
-  "~/Documents/ucla/research/project_coprolite_viromes_NOT_CODE/outputs20261123"
+  paste0(
+    "~/Documents/ucla/research/project_coprolite_viromes_NOT_CODE/",
+    "output20261203/figures"
+  )
 )
-dir.create(figs.dir, recursive = TRUE, showWarnings = FALSE)
+configure.figure.output(figs.dir, "checkv")
 MAX.ITER <- 1000
 EXCLUDED.ORIGINS <- c("BEL", "ENG")
 EXCLUDED.SAMPLE.PATTERN <- paste0(
@@ -84,8 +88,16 @@ checkv.required.columns <- list(
 )
 analysis.categories <- c("pal", "pre", "ind")
 conservative.filter <- "conservative"
-checkv.figs.dir <- file.path(figs.dir, "checkv")
-dir.create(checkv.figs.dir, recursive = TRUE, showWarnings = FALSE)
+checkv.full.pool.figs.dir <- figure.output.directory(
+  figs.dir, "checkv_vf_full_pool"
+)
+checkv.downsampling.figs.dir <- figure.output.directory(
+  figs.dir, "checkv_vf_downsampling"
+)
+checkv.examples.figs.dir <- figure.output.directory(
+  figs.dir, "checkv_vf_downsampling_examples"
+)
+checkv.maps.figs.dir <- figure.output.directory(figs.dir, "checkv_genome_maps")
 
 read.checkv.bundle <- function(bundle) {
   table.paths <- checkv.input.paths
@@ -386,11 +398,15 @@ write.csv(
       category, lifestyle, vf.status, segment.count, bar.total, proportion,
       checkv.filter, vfdb_version, orf_pool
     ),
-  file.path(checkv.figs.dir, paste0(vf.genome.output.stem, ".csv")),
+  figure.output.file(
+    checkv.full.pool.figs.dir, paste0(vf.genome.output.stem, ".csv")
+  ),
   row.names = FALSE
 )
 ggsave(
-  file.path(checkv.figs.dir, paste0(vf.genome.output.stem, ".svg")),
+  figure.output.file(
+    checkv.full.pool.figs.dir, paste0(vf.genome.output.stem, ".svg")
+  ),
   plot = vf.genome.presence.plot, width = 10, height = 7
 )
 print(vf.genome.presence.plot)
@@ -455,10 +471,16 @@ vf.mapped.plot <- ggplot(
   guides(fill = guide_legend(ncol = 4, byrow = TRUE))
 vf.mapped.stem <- paste0("vf_mapped_category_composition_by_category_lifestyle",
                           vf.category.tag)
-write.csv(vf.mapped.composition,
-          file.path(checkv.figs.dir, paste0(vf.mapped.stem, ".csv")),
-          row.names = FALSE)
-ggsave(file.path(checkv.figs.dir, paste0(vf.mapped.stem, ".svg")),
+write.csv(
+  vf.mapped.composition,
+  figure.output.file(
+    checkv.full.pool.figs.dir, paste0(vf.mapped.stem, ".csv")
+  ),
+  row.names = FALSE
+)
+ggsave(
+  figure.output.file(checkv.full.pool.figs.dir,
+                     paste0(vf.mapped.stem, ".svg")),
        plot = vf.mapped.plot, width = 12, height = 8)
 print(vf.mapped.plot)
 
@@ -472,7 +494,7 @@ for (summary.name in names(vf.summaries)) {
   summary.table <- vf.summaries[[summary.name]] %>%
     mutate(checkv.filter = conservative.filter, vfdb_version = bundle$tag,
            orf_pool = "all_bacterial_prokka_cds", vf.reference = "VFs.csv")
-  write.csv(summary.table, file.path(checkv.figs.dir, paste0(
+  write.csv(summary.table, figure.output.file(checkv.full.pool.figs.dir, paste0(
     "vf_", gsub("\\.", "_", summary.name), vf.category.tag, ".csv"
   )), row.names = FALSE)
   cat("\n\n", if (summary.name == "category.counts") {
@@ -503,14 +525,24 @@ including zero draws; paleo has no interval. The first two plots use linear
 the axis, retains zeros, and labels ticks in original percentages. All three
 plots use identical underlying means and interval endpoints.
 
+The presence/absence plot uses arithmetic means of iteration proportions,
+with presence requiring at least one mapped VF ORF. Composition and presence
+use the same selected genomes in each iteration. Separate SVGs and underlying
+CSVs are also exported for both analyses for iterations 001 through 010.
+
 ```{r downsample-checkv-categories, fig.width=20, fig.height=12}
 vf.downsampling <- downsample.checkv.vf(
   vf.plot.data, vf.category.features, names(vf.category.colors),
   mapped.only = TRUE
 )
 export.vf.category.tables(
-  vf.downsampling, checkv.figs.dir,
+  vf.downsampling[c("selections", "iterations", "summary", "example")],
+  checkv.downsampling.figs.dir,
   "checkv_vf_category_downsampling_VFDB_setA_conservative"
+)
+export.checkv.vf.examples(
+  vf.downsampling, vf.category.colors, checkv.downsampling.figs.dir,
+  examples.directory = checkv.examples.figs.dir
 )
 for (layout in c("means", "means_ci", "means_ci_log10")) {
   plot <- create.vf.downsampling(
@@ -518,7 +550,9 @@ for (layout in c("means", "means_ci", "means_ci_log10")) {
   )
   stem <- paste("checkv_vf_category_downsampling", layout, "mapped_only",
                  "VFDB_setA_conservative", sep = "_")
-  ggsave(file.path(checkv.figs.dir, paste0(stem, ".svg")), plot,
+  ggsave(
+    figure.output.file(checkv.downsampling.figs.dir, paste0(stem, ".svg")),
+    plot,
          width = 20, height = 12)
   print(plot)
 }
@@ -551,7 +585,7 @@ vf.sample.category.results <- compare.sample.vf.categories(
 )
 vf.sample.category.results$unmapped <- NULL
 export.vf.category.tables(
-  vf.sample.category.results, checkv.figs.dir,
+  vf.sample.category.results, checkv.full.pool.figs.dir,
   "checkv_sample_vf_category_differential_VFDB_setA_conservative"
 )
 print(knitr::kable(vf.sample.category.results$tests))
@@ -657,19 +691,21 @@ vf.top.genome.separate <- create.checkv.genome.map(
 vf.map.tag <- paste0("_", bundle$tag, "_", conservative.filter)
 write.csv(
   vf.top.genome.selection,
-  file.path(checkv.figs.dir, paste0("vf_top_genome_selection",
+  figure.output.file(checkv.maps.figs.dir, paste0("vf_top_genome_selection",
                                   vf.map.tag, ".csv")),
   row.names = FALSE, na = ""
 )
 write.csv(
   vf.top.genome.annotations,
-  file.path(checkv.figs.dir, paste0("vf_top_genome_annotations",
+  figure.output.file(checkv.maps.figs.dir, paste0("vf_top_genome_annotations",
                                   vf.map.tag, ".csv")),
   row.names = FALSE, na = ""
 )
 ggsave(
-  file.path(checkv.figs.dir, paste0("vf_top_genome_maps_separate_tracks",
-                                  vf.map.tag, ".svg")),
+  figure.output.file(
+    checkv.maps.figs.dir,
+    paste0("vf_top_genome_maps_separate_tracks", vf.map.tag, ".svg")
+  ),
   plot = vf.top.genome.separate, width = 20, height = 90, limitsize = FALSE
 )
 print(knitr::kable(vf.top.genome.selection, row.names = FALSE))

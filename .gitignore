@@ -1,0 +1,5 @@
+# interactive R session history
+.Rhistory
+
+# local tests
+/tests/

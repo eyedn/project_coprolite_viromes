@@ -29,6 +29,13 @@ create.vf.composition <- function(data, palette, separate = FALSE) {
     theme(axis.text.x = element_text(angle = 45, hjust = 1),
           legend.position = "bottom", panel.grid.minor = element_blank()) +
     guides(fill = guide_legend(ncol = 4, byrow = TRUE))
+  if ("empty.group" %in% names(data)) {
+    no.units <- data %>% distinct(group, lifestyle, empty.group) %>%
+      filter(empty.group)
+    plot <- plot + geom_text(data = no.units,
+      aes(x = if (separate) lifestyle else group, y = .65,
+          label = "No selected contigs"), inherit.aes = FALSE, size = 2.5)
+  }
   if (separate) plot <- plot + facet_grid(~ group, drop = FALSE)
   plot
 }
@@ -99,4 +106,60 @@ create.vf.downsampling <- function(summary, palette, mapping,
     theme(axis.text.x = element_text(angle = 45, hjust = 1),
       legend.position = "bottom", panel.grid.minor = element_blank(),
       plot.caption = element_text(hjust = 0))
+}
+
+
+create.vf.presence <- function(data, separate = FALSE, unit = "contigs",
+                                mean = FALSE) {
+  population <- all(startsWith(as.character(data$layout), "origin_"))
+  label.prefix <- if (population) "" else "n = "
+  label.size <- if (population) 2.3 else 3
+  data <- data %>% arrange(group, lifestyle, status) %>%
+    group_by(group, lifestyle) %>%
+    mutate(top = cumsum(proportion), bottom = top - proportion,
+      label.y = (top + bottom) / 2,
+      fill.key = paste(lifestyle, tolower(status)),
+      label.color = if_else(lifestyle %in% c("All", "Lytic") &
+                              unit.count > 0, "white", "black"),
+      count.label = paste0(.env$label.prefix, if (.env$mean) {
+        format(round(unit.count, 1), trim = TRUE)
+      } else as.character(unit.count))) %>% ungroup()
+  empty <- data %>% distinct(group, lifestyle, empty.group) %>%
+    filter(empty.group)
+  labels <- data %>% filter(!empty.group)
+  palette <- c("All present" = "#08306B", "All absent" = "#99000D",
+    "Lytic present" = "#3182BD", "Lytic absent" = "#EF3B2C",
+    "Temperate present" = "#9ECAE1", "Temperate absent" = "#FCAE91")
+  data$fill.key <- factor(data$fill.key, names(palette))
+  plot <- ggplot(data, aes(x = if (separate) lifestyle else group)) +
+    geom_col(aes(y = proportion, fill = fill.key), width = .75,
+             position = position_stack(reverse = TRUE)) +
+    geom_text(data = filter(labels, unit.count > 0),
+      aes(y = label.y, label = count.label, color = label.color),
+      size = label.size) +
+    geom_text(data = filter(labels, unit.count == 0),
+      aes(y = bottom, label = count.label,
+          vjust = if_else(status == "Present", 1.3, -.3)), size = label.size) +
+    geom_text(data = empty, aes(y = .45, label = "No selected contigs"),
+              size = 2.5) +
+    scale_x_discrete(drop = FALSE) + scale_color_identity() +
+    scale_y_continuous(limits = c(-.06, 1.06),
+      breaks = seq(0, 1, .25), labels = scales::label_percent(),
+      expand = expansion(mult = c(0, .02))) +
+    scale_fill_manual(values = palette, breaks = names(palette),
+      drop = FALSE) +
+    labs(x = NULL, y = paste("Proportion of", unit), fill = "Mapped VF",
+      title = paste(if (mean) "Mean" else "Selected", unit,
+                    "VF presence/absence"),
+      subtitle = "VFDB set A; presence requires at least one mapped VF ORF",
+      caption = if (mean) paste(
+        "Arithmetic means of iteration proportions; labels are mean counts.",
+        "Empty groups contribute zero; bars can sum to less than 100%.") else {
+        "Labels are unit counts, including zeros."
+      }) + theme_bw() +
+    theme(axis.text.x = element_text(angle = 45, hjust = 1),
+          legend.position = "bottom", panel.grid.minor = element_blank()) +
+    guides(fill = guide_legend(nrow = 3, byrow = TRUE))
+  if (separate) plot <- plot + facet_grid(~ group, drop = FALSE)
+  plot
 }

@@ -103,7 +103,7 @@ create_cat_voilins <- function(data, ci_offset, file_name, plot_dir,
   # save (same helper as your original)
   file_name <- append_time_to_filename(file_name)
   ggsave(
-    filename = paste0(plot_dir, "/", file_name, ".svg"),
+    filename = figure.output.file(plot_dir, paste0(file_name, ".svg")),
     plot = violin, height = 7, width = 7
   )
   
