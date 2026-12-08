@@ -15,7 +15,8 @@ library(svglite)
 # generate violin graph from temperate-to-virulent bootstrapping
 create_cat_voilins <- function(data, ci_offset, file_name, plot_dir,
                                cats_order = NULL, plot.title = NULL,
-                               x.title = NULL, y.title = NULL) {
+                               x.title = NULL, y.title = NULL,
+                               stable = FALSE) {
   # reshape
   melted_data <- reshape2::melt(data)
   if (ncol(melted_data) == 3) {
@@ -97,11 +98,11 @@ create_cat_voilins <- function(data, ci_offset, file_name, plot_dir,
       panel.grid.minor = element_blank(),
       axis.ticks.x = element_blank(),
       axis.ticks.y = element_line(linewidth = 2, color = "black"),
-      panel.border = element_rect(color = "black", size = 2, fill = NA)
+      panel.border = element_rect(color = "black", linewidth = 2, fill = NA)
     )
   
-  # save (same helper as your original)
-  file_name <- append_time_to_filename(file_name)
+  # selected report outputs use a stable stem; legacy callers retain timestamps
+  if (!stable) file_name <- append_time_to_filename(file_name)
   ggsave(
     filename = figure.output.file(plot_dir, paste0(file_name, ".svg")),
     plot = violin, height = 7, width = 7

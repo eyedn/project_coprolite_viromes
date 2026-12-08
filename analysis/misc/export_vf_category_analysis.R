@@ -25,53 +25,48 @@ run.contig.category.analysis <- function(path, stats, reference, directory,
                                           downsampling.directory = directory,
                                           examples.directory = directory) {
   data <- read.contig.vf.categories(path, stats, reference)
-  # apply report-wide exclusions after reconciling the complete source pool
   data$units <- data$units %>% filter(!origin %in% excluded.origins)
   data$features <- data$features %>% filter(!origin %in% excluded.origins)
   data$excluded <- data$excluded %>% filter(!origin %in% excluded.origins)
-  export.vf.category.tables(list(excluded.unknown.lifestyle = data$excluded),
-                             directory, "contig_composition_VFDB_setA")
-  for (mapped.only in c(FALSE, TRUE)) {
-    for (group in c("category", "origin")) {
-      for (separate in c(FALSE, TRUE)) {
-        counts <- prepare.vf.composition(
-          data$units, data$features, names(data$palette), group,
-          separate, mapped.only
-        )
-        stem <- paste("contig_vf_composition", unique(counts$layout),
-                       unique(counts$mapping), "VFDB_setA", sep = "_")
-        export.vf.category.tables(list(counts = counts), directory, stem)
-        plot <- create.vf.composition(counts, data$palette, separate)
-        ggsave(figure.output.file(directory, paste0(stem, ".svg")), plot,
-               width = if (group == "origin") 17 else 11, height = 8)
-        print(plot)
-      }
+  plots <- character()
+  for (group in c("category", "origin")) {
+    ending <- if (group == "category") "CategoryAndLifestyle" else {
+      "PopulationAndLifestyle"
     }
+    caption <- vf.exclusion.caption(data$excluded, group,
+      groups = vf.group.order(data$units, group))
+    composition <- prepare.vf.composition(
+      data$units, data$features, names(data$palette), group,
+      separate = TRUE, mapped.only = TRUE
+    )
+    export.vf.layout(composition, directory,
+      paste0("contigsVFCompositionBy", ending), data$palette,
+      caption = caption)
+    plots <- c(plots, file.path(directory,
+      paste0("contigsVFCompositionBy", ending, ".svg")))
+    presence <- prepare.vf.presence(data$units, data$features, group, TRUE)
+    export.vf.layout(presence, directory,
+      paste0("contigsVFPresenceAbsenceBy", ending), presence = TRUE,
+      caption = caption)
+    plots <- c(plots, file.path(directory,
+      paste0("contigsVFPresenceAbsenceBy", ending, ".svg")))
   }
-  for (group in c("category", "origin")) for (separate in c(FALSE, TRUE)) {
-    counts <- prepare.vf.presence(data$units, data$features, group, separate)
-    stem <- paste("contig_presence", unique(counts$layout), "mapped_only",
-                  "VFDB_setA_recognized_lifestyle", sep = "_")
-    plot <- export.vf.layout(counts, directory, stem, presence = TRUE)
-    print(plot)
+  if (downsample) {
+    results <- export.contig.vf.downsampling(
+      data, downsampling.directory, examples.directory = examples.directory
+    )
+    plots <- c(plots, results$plots)
   }
-  if (downsample) export.contig.vf.downsampling(
-    data, downsampling.directory, examples.directory = examples.directory
-  )
-  samples <- data$units %>% distinct(sample.id, category)
-  counts <- data$features %>% count(sample.id, vf.category, name = "n")
-  results <- compare.sample.vf.categories(samples, counts, names(data$palette))
-  export.vf.category.tables(results, directory,
-                             "contig_sample_vf_category_differential_VFDB_setA")
-  print(knitr::kable(results$tests))
-  invisible(NULL)
+  invisible(plots)
 }
 
 
-# export one layout's data and SVG together so examples remain auditable
+# each retained SVG and CSV share the exact data used to draw the bars
 export.vf.layout <- function(data, directory, stem, palette = NULL,
                                presence = FALSE, mean = FALSE,
-                               unit = "contigs") {
+                               unit = "contigs", caption = NULL,
+                               summary.name = paste0(stem, "Summary.csv"),
+                               save.plot = TRUE, display = FALSE) {
   separate <- grepl("_lifestyle$", unique(data$layout))
   if (mean) {
     data <- data %>% mutate(proportion = mean,
@@ -81,22 +76,25 @@ export.vf.layout <- function(data, directory, stem, palette = NULL,
                      category.orfs = mean.count)
     }
   }
-  export.vf.category.tables(list(counts = data), directory, stem)
+  table <- data %>% mutate(vfdb_version = "VFDB_setA",
+                           orf_pool = "all_bacterial_prokka_cds")
+  readr::write_csv(table, figure.output.file(directory, summary.name))
+  if (!save.plot) return(invisible(NULL))
   plot <- if (presence) create.vf.presence(data, separate, unit, mean) else {
     create.vf.composition(data, palette, separate)
   }
-  if (unit == "genomes") plot <- plot + labs(
-    title = paste(if (mean) "Mean downsampled" else "Downsampled",
-      "CheckV genome", if (presence) "VF presence/absence" else {
-        "VF-category composition"
-      }), subtitle = "VFDB set A; conservative; mapped_only")
   if (mean && !presence) plot <- plot + labs(
     title = paste("Mean downsampled", unit, "VF-category composition"),
     caption = paste("Arithmetic means of iteration proportions.",
       "Zero VF denominators contribute zeros; bars can sum to less than 100%."))
-  ggsave(figure.output.file(directory, paste0(stem, ".svg")), plot,
-         width = if (startsWith(unique(data$layout), "origin")) 17 else 11,
-         height = 8)
+  if (!is.null(caption)) plot <- plot + labs(caption = stringr::str_wrap(
+    paste(plot$labels$caption, caption), 140
+  )) + theme(plot.caption = element_text(hjust = 0))
+  file <- figure.output.file(directory, paste0(stem, ".svg"))
+  ggsave(file, plot,
+    width = if (startsWith(unique(data$layout), "origin")) 22 else 11,
+    height = 9)
+  if (display) cat(knitr::knit_print(knitr::include_graphics(file)))
   invisible(plot)
 }
 
@@ -112,38 +110,43 @@ export.contig.vf.downsampling <- function(data, directory,
     names(data$palette), iterations = iterations, lytic = lytic,
     temperate = temperate, paleo.lytic = paleo.lytic,
     paleo.temperate = paleo.temperate)
-  suffix <- "VFDB_setA_recognized_lifestyle"
-  export.vf.category.tables(results[c("selections", "sizes", "settings")],
-    directory, paste0("contig_sampling_", suffix))
+  plots <- character()
   for (type in c("composition", "presence")) {
     presence <- type == "presence"
-    draws <- results[[type]]
-    summary <- results[[paste0(type, ".summary")]]
-    export.vf.category.tables(list(iterations = draws, summary = summary),
-      directory, paste0("contig_", type, "_downsampling_", suffix))
-    for (layout in unique(draws$layout)) {
-      mappings <- if (presence) "mapped_only" else unique(draws$mapping)
-      for (mapping in mappings) {
-        subset <- draws %>% filter(.data$layout == .env$layout)
-        means <- summary %>% filter(.data$layout == .env$layout)
-        if (!presence) {
-          subset <- subset %>% filter(.data$mapping == .env$mapping)
-          means <- means %>% filter(.data$mapping == .env$mapping)
-        }
-        stem <- paste("contig", type, "downsampling", layout, mapping,
-                      suffix, sep = "_")
-        plot <- export.vf.layout(means, directory, paste0(stem, "_mean"),
-          data$palette, presence, TRUE)
-        print(plot)
-        for (iteration in seq_len(min(iterations, 10L))) {
-          export.vf.layout(filter(subset, .data$iteration == .env$iteration),
-            examples.directory,
-            paste0(stem, sprintf("_iteration_%03d", iteration)),
-            data$palette, presence)
-        }
+    label <- if (presence) "PresenceAbsence" else "Composition"
+    for (group in c("category", "origin")) {
+      layout <- paste0(group, "_lifestyle")
+      ending <- if (group == "category") "CategoryAndLifestyle" else {
+        "PopulationAndLifestyle"
+      }
+      draws <- results[[type]] %>%
+        filter(.data$layout == .env$layout)
+      summary <- results[[paste0(type, ".summary")]] %>%
+        filter(.data$layout == .env$layout)
+      if (!presence) {
+        draws <- filter(draws, mapping == "mapped_only")
+        summary <- filter(summary, mapping == "mapped_only")
+      }
+      stem <- paste0("contigsVFDownsampled", label, "By", ending)
+      caption <- vf.exclusion.caption(data$excluded, group,
+                                      eligible.source = TRUE,
+        groups = vf.group.order(data$units, group))
+      export.vf.layout(summary, directory, stem, data$palette,
+        presence, TRUE, caption = caption, save.plot = presence)
+      if (presence) plots <- c(plots, file.path(directory,
+                                                paste0(stem, ".svg")))
+      for (iteration in seq_len(min(iterations, 10L))) {
+        suffix <- sprintf("%02d", iteration)
+        export.vf.layout(
+          filter(draws, .data$iteration == .env$iteration),
+          file.path(examples.directory, suffix), paste0(stem, "_", suffix),
+          data$palette, presence, caption = caption,
+          summary.name = paste0(stem, "Summary_", suffix, ".csv"),
+          display = FALSE)
       }
     }
   }
+  results$plots <- plots
   invisible(results)
 }
 

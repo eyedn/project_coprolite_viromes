@@ -7,9 +7,8 @@ output: html_document
 
 This report describes conservative-trimmed CheckV genomes using the full
 bacterial-mode Prokka VFDB set A pool. It retains genome VF presence,
-mapped VF-category composition, counts, and annotated maps, and adds balanced
-genome downsampling and biological-sample category differential tests. BEL and
-ENG are excluded from every analysis and graph.
+mapped VF-category composition, annotated maps, and balanced genome
+downsampling. BEL and ENG are excluded from every analysis and graph.
 
 ## Analysis setup
 
@@ -22,16 +21,14 @@ for (helper in c(
   "misc/figure_output_paths.R",
   "misc/validate_vf_pool.R",
   "misc/normalize_checkv_lifestyle.R",
+  "misc/prepare_vf_composition.R",
   "misc/prepare_checkv_vf_categories.R",
   "misc/prepare_checkv_analysis_pool.R",
   "misc/prepare_checkv_vf_composition.R",
-  "misc/prepare_checkv_vf_summaries.R",
   "misc/prepare_checkv_genome_maps.R",
   "graphing/create_checkv_genome_map.R",
   "stats/downsample_checkv_vf.R",
-  "stats/compare_sample_vf_categories.R",
-  "graphing/create_vf_composition.R",
-  "misc/export_vf_category_analysis.R"
+  "graphing/create_vf_composition.R"
 )) source(file.path(BASE.DIR, helper))
 
 set.seed(seed = 123)
@@ -41,15 +38,11 @@ figs.dir <- getOption(
   "coprolite.figs.dir",
   paste0(
     "~/Documents/ucla/research/project_coprolite_viromes_NOT_CODE/",
-    "output20261203/figures"
+    "output20261207"
   )
 )
 configure.figure.output(figs.dir, "checkv")
-MAX.ITER <- 1000
 EXCLUDED.ORIGINS <- c("BEL", "ENG")
-EXCLUDED.SAMPLE.PATTERN <- paste0(
-  "(^|[._-])(", paste(EXCLUDED.ORIGINS, collapse = "|"), ")([._-]|$)"
-)
 ```
 
 ## Input loading and validation
@@ -88,16 +81,17 @@ checkv.required.columns <- list(
 )
 analysis.categories <- c("pal", "pre", "ind")
 conservative.filter <- "conservative"
+checkv.figure4.dir <- figure.output.directory(figs.dir,
+  "figure4_subplotsAndData")
 checkv.full.pool.figs.dir <- figure.output.directory(
-  figs.dir, "checkv_vf_full_pool"
+  checkv.figure4.dir, "genomesVFComposition"
 )
 checkv.downsampling.figs.dir <- figure.output.directory(
-  figs.dir, "checkv_vf_downsampling"
+  checkv.figure4.dir, "genomesVFDownsampledComposition"
 )
-checkv.examples.figs.dir <- figure.output.directory(
-  figs.dir, "checkv_vf_downsampling_examples"
+checkv.maps.figs.dir <- figure.output.directory(
+  checkv.figure4.dir, "genomesVFAnnotations"
 )
-checkv.maps.figs.dir <- figure.output.directory(figs.dir, "checkv_genome_maps")
 
 read.checkv.bundle <- function(bundle) {
   table.paths <- checkv.input.paths
@@ -244,7 +238,6 @@ vf.category.colors <- vf.analysis.pool$palette
 vf.category.features <- vf.analysis.pool$vf
 cat("VF ORFs excluded because no reference category is mapped: ",
     vf.analysis.pool$excluded.unmapped.orfs, ".\n", sep = "")
-vf.category.tag <- paste0("_", bundle$tag, "_", conservative.filter)
 
 ```
 
@@ -388,10 +381,9 @@ vf.genome.presence.plot <- ggplot(vf.genome.counts) +
   ) + guides(fill = guide_legend(nrow = 3, byrow = TRUE))
 
 # export the descriptive counts and plot with full-pool provenance.
-vf.genome.output.stem <- paste0(
-  "vf_genome_presence_absence_by_category_lifestyle_",
-  bundle$tag, "_", conservative.filter
-)
+vf.genome.output.stem <-
+  "genomesVFPresenceAbsenceByCategoryAndLifestyle"
+
 write.csv(
   vf.genome.counts %>%
     select(
@@ -399,7 +391,7 @@ write.csv(
       checkv.filter, vfdb_version, orf_pool
     ),
   figure.output.file(
-    checkv.full.pool.figs.dir, paste0(vf.genome.output.stem, ".csv")
+    checkv.full.pool.figs.dir, paste0(vf.genome.output.stem, "Summary.csv")
   ),
   row.names = FALSE
 )
@@ -409,7 +401,9 @@ ggsave(
   ),
   plot = vf.genome.presence.plot, width = 10, height = 7
 )
-print(vf.genome.presence.plot)
+knitr::include_graphics(figure.output.file(
+  checkv.full.pool.figs.dir, paste0(vf.genome.output.stem, ".svg")
+))
 ```
 
 
@@ -420,13 +414,8 @@ tables use this mapped-only set for both numerator and denominator. All pools Ly
 and Temperate genomes; unknown lifestyles are excluded from plotted bars.
 Bars with no mapped VF ORFs are explicitly marked.
 
-The two count summaries retain every reference category and zero-count group.
-**Full pool** includes every conservative-trimmed genome after BEL/ENG
-exclusions, including unknown lifestyles. **All**, **Lytic**, and **Temperate** use the plotted population;
-**Unknown** reports the excluded genomes and ORFs. These strata overlap:
-Full pool = All + Unknown, and All = Lytic + Temperate. Columns distinguish
-mapped VF ORF counts from genome counts, including genomes with no mapped
-VF calls.
+The composition CSV contains the mapped VF ORF counts, mapped denominators,
+and proportions used by each displayed All, Lytic, and Temperate bar.
 
 ```{r mapped-VF-composition-and-counts, results='asis', fig.width=12, fig.height=8}
 vf.mapped.composition <- prepare.checkv.vf.composition(
@@ -469,8 +458,8 @@ vf.mapped.plot <- ggplot(
         panel.grid.major.x = element_blank(), panel.grid.minor = element_blank(),
         legend.position = "bottom") +
   guides(fill = guide_legend(ncol = 4, byrow = TRUE))
-vf.mapped.stem <- paste0("vf_mapped_category_composition_by_category_lifestyle",
-                          vf.category.tag)
+vf.mapped.stem <- "genomesVFCompositionByCategoryAndLifestyle"
+
 write.csv(
   vf.mapped.composition,
   figure.output.file(
@@ -482,26 +471,10 @@ ggsave(
   figure.output.file(checkv.full.pool.figs.dir,
                      paste0(vf.mapped.stem, ".svg")),
        plot = vf.mapped.plot, width = 12, height = 8)
-print(vf.mapped.plot)
+knitr::include_graphics(figure.output.file(
+  checkv.full.pool.figs.dir, paste0(vf.mapped.stem, ".svg")
+))
 
-vf.summaries <- prepare.checkv.vf.summaries(
-  vf.plot.data, vf.category.features, names(vf.category.colors)
-)
-vf.summaries$genome.totals <- vf.summaries$genome.totals %>%
-  select(category, lifestyle, total.genomes, vf.positive.genomes,
-         no.vf.genomes, mapped.vf.orfs)
-for (summary.name in names(vf.summaries)) {
-  summary.table <- vf.summaries[[summary.name]] %>%
-    mutate(checkv.filter = conservative.filter, vfdb_version = bundle$tag,
-           orf_pool = "all_bacterial_prokka_cds", vf.reference = "VFs.csv")
-  write.csv(summary.table, figure.output.file(checkv.full.pool.figs.dir, paste0(
-    "vf_", gsub("\\.", "_", summary.name), vf.category.tag, ".csv"
-  )), row.names = FALSE)
-  cat("\n\n", if (summary.name == "category.counts") {
-    "VF-category ORF counts"
-  } else "Genome and VF ORF totals", "\n\n")
-  print(knitr::kable(summary.table))
-}
 ```
 
 
@@ -514,81 +487,66 @@ All 30 paleo lytic and 5 paleo temperate genomes remain fixed. All pools the
 yield zeros in every category, including in means and percentile intervals;
 mean category percentages may therefore sum to less than 100%.
 
-The three grouped bar plots show means, means with 95% downsampling percentile
-intervals, and the same means and intervals on a `log10(percent + 1)` axis.
-VF categories run along x, with adjacent pal, pre, and ind bars and separate
-All, Lytic, and Temperate rows. Bar heights are the fixed paleo composition
-and the arithmetic mean of modern iteration proportions. The intervals are
-the central 95% of modern downsampling outcomes (2.5th–97.5th percentiles),
-including zero draws; paleo has no interval. The first two plots use linear
-0–100% axes. The third converts proportions to percentages before transforming
-the axis, retains zeros, and labels ticks in original percentages. All three
-plots use identical underlying means and interval endpoints.
-
 The presence/absence plot uses arithmetic means of iteration proportions,
 with presence requiring at least one mapped VF ORF. Composition and presence
 use the same selected genomes in each iteration. Separate SVGs and underlying
-CSVs are also exported for both analyses for iterations 001 through 010.
+CSVs are exported for both analyses for iterations 01 through 10.
 
 ```{r downsample-checkv-categories, fig.width=20, fig.height=12}
 vf.downsampling <- downsample.checkv.vf(
   vf.plot.data, vf.category.features, names(vf.category.colors),
   mapped.only = TRUE
 )
-export.vf.category.tables(
-  vf.downsampling[c("selections", "iterations", "summary", "example")],
-  checkv.downsampling.figs.dir,
-  "checkv_vf_category_downsampling_VFDB_setA_conservative"
-)
-export.checkv.vf.examples(
-  vf.downsampling, vf.category.colors, checkv.downsampling.figs.dir,
-  examples.directory = checkv.examples.figs.dir
-)
-for (layout in c("means", "means_ci", "means_ci_log10")) {
-  plot <- create.vf.downsampling(
-    vf.downsampling$summary, vf.category.colors, "mapped_only", layout
-  )
-  stem <- paste("checkv_vf_category_downsampling", layout, "mapped_only",
-                 "VFDB_setA_conservative", sep = "_")
-  ggsave(
-    figure.output.file(checkv.downsampling.figs.dir, paste0(stem, ".svg")),
-    plot,
-         width = 20, height = 12)
-  print(plot)
+vf.downsampling.stem <- "genomesVFDownsampled"
+for (type in c("Composition", "PresenceAbsence")) {
+  summary <- if (type == "Composition") vf.downsampling$summary else {
+    vf.downsampling$presence.summary
+  }
+  summary <- summary %>% mutate(vfdb_version = "VFDB_setA",
+    orf_pool = "all_bacterial_prokka_cds")
+  stem <- paste0(vf.downsampling.stem, type, "ByCategoryAndLifestyle")
+  write.csv(summary, figure.output.file(checkv.downsampling.figs.dir,
+    paste0(stem, "Summary.csv")), row.names = FALSE)
+  if (type == "PresenceAbsence") {
+    means <- summary %>% mutate(group = category,
+      layout = "category_lifestyle", proportion = mean,
+      unit.count = mean.count, total.units = mean.total.units,
+      empty.group = empty.draws == iterations)
+    plot <- create.vf.presence(means, separate = TRUE, unit = "genomes",
+      mean = TRUE) + labs(
+        title = "Mean downsampled CheckV genome VF presence/absence",
+        subtitle = "VFDB set A; conservative; mapped_only")
+    path <- figure.output.file(checkv.downsampling.figs.dir,
+      paste0(stem, ".svg"))
+    ggsave(path, plot = plot, width = 11, height = 8)
+    vf.downsampling.presence.path <- path
+  }
+  example.iterations <- seq_len(min(10L,
+    max(vf.downsampling$iterations$iteration)))
+  for (iteration in example.iterations) {
+    draws <- if (type == "Composition") vf.downsampling$iterations else {
+      vf.downsampling$presence.iterations
+    }
+    example <- draws %>% filter(.data$iteration == .env$iteration) %>%
+      mutate(group = category, layout = "category_lifestyle",
+        vfdb_version = "VFDB_setA", orf_pool = "all_bacterial_prokka_cds")
+    directory <- file.path(checkv.downsampling.figs.dir,
+      "genomesVFDownsamplingExamples", sprintf("%02d", iteration))
+    suffix <- sprintf("_%02d", iteration)
+    write.csv(example, figure.output.file(directory,
+      paste0(stem, "Summary", suffix, ".csv")), row.names = FALSE)
+    plot <- if (type == "Composition") {
+      create.vf.composition(example, vf.category.colors, separate = TRUE)
+    } else create.vf.presence(example, separate = TRUE, unit = "genomes")
+    plot <- plot + labs(title = paste("Downsampled CheckV genome",
+      if (type == "Composition") "VF-category composition" else {
+        "VF presence/absence"
+      }), subtitle = "VFDB set A; conservative; mapped_only")
+    ggsave(figure.output.file(directory, paste0(stem, suffix, ".svg")),
+      plot = plot, width = 11, height = 8)
+  }
 }
-```
-
-### Biological-sample VF-category differential representation
-
-Mapped category counts are pooled across conservative genomes after BEL/ENG
-exclusions within each biological sample, independent of lifestyle.
-`pal.AUT_2612` is also excluded; there is no minimum-ORF cutoff. Samples with no
-mapped VF ORFs are exported as omissions from testing. Only mapped VF counts enter `log10(CPM + 1)` normalization.
-
-Category-wise Kruskal–Wallis tests receive BH correction. A raw p-value below
-0.05 triggers Dunn tests, with BH correction within category followed by BH
-correction across categories per contrast. The exports distinguish raw
-p-values, within-category q-values, and across-category q-values, and mark
-undefined tests with `NA`. Replicates are biological samples, never draws.
-
-```{r sample-category-differential, results='asis'}
-vf.sample.keys <- vf.plot.data %>% transmute(
-  checkv.filter, genome.id, category,
-  sample.id = paste0(category, ".", origin, "_", sample)
-)
-vf.sample.category.counts <- vf.category.features %>%
-  inner_join(vf.sample.keys, by = c("checkv.filter", "genome.id")) %>%
-  count(sample.id, vf.category, name = "n")
-vf.sample.category.results <- compare.sample.vf.categories(
-  vf.sample.keys %>% distinct(sample.id, category),
-  vf.sample.category.counts, names(vf.category.colors)
-)
-vf.sample.category.results$unmapped <- NULL
-export.vf.category.tables(
-  vf.sample.category.results, checkv.full.pool.figs.dir,
-  "checkv_sample_vf_category_differential_VFDB_setA_conservative"
-)
-print(knitr::kable(vf.sample.category.results$tests))
+knitr::include_graphics(vf.downsampling.presence.path)
 ```
 
 ### Annotated maps of the top VF-bearing genomes
@@ -687,30 +645,24 @@ vf.top.genome.separate <- create.checkv.genome.map(
   vf.genome.maps, "separate_tracks"
 )
 
-# export the three-track map, selection, and complete annotation table
-vf.map.tag <- paste0("_", bundle$tag, "_", conservative.filter)
-write.csv(
-  vf.top.genome.selection,
-  figure.output.file(checkv.maps.figs.dir, paste0("vf_top_genome_selection",
-                                  vf.map.tag, ".csv")),
-  row.names = FALSE, na = ""
-)
+# export the three-track map and complete annotation table
 write.csv(
   vf.top.genome.annotations,
-  figure.output.file(checkv.maps.figs.dir, paste0("vf_top_genome_annotations",
-                                  vf.map.tag, ".csv")),
+  figure.output.file(checkv.maps.figs.dir, "genomesVFAnnotationSummary.csv"),
   row.names = FALSE, na = ""
 )
 ggsave(
   figure.output.file(
     checkv.maps.figs.dir,
-    paste0("vf_top_genome_maps_separate_tracks", vf.map.tag, ".svg")
+    "genomesVFAnnotation.svg"
   ),
   plot = vf.top.genome.separate, width = 20, height = 90, limitsize = FALSE
 )
 print(knitr::kable(vf.top.genome.selection, row.names = FALSE))
 cat("\n\n")
-print(vf.top.genome.separate)
+knitr::include_graphics(figure.output.file(
+  checkv.maps.figs.dir, "genomesVFAnnotation.svg"
+))
 
 # print every plotted feature, keeping each genome's table together.
 for (genome in vf.top.genome.selection$genome.id) {

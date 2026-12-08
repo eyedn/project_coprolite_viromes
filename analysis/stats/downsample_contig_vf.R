@@ -83,7 +83,15 @@ summarize.contig.vf.selection <- function(pool, indices) {
       }
     }
   }
-  list(composition = bind_rows(compositions), presence = bind_rows(presences))
+  add.all <- function(data) {
+    pooled <- data %>% filter(grepl("_pooled$", layout)) %>%
+      mutate(layout = sub("_pooled$", "_lifestyle", layout))
+    bind_rows(data, pooled) %>% mutate(
+      lifestyle = factor(lifestyle, c("All", "Lytic", "Temperate"))
+    ) %>% arrange(layout, group, lifestyle)
+  }
+  list(composition = add.all(bind_rows(compositions)),
+       presence = add.all(bind_rows(presences)))
 }
 
 

@@ -29,13 +29,16 @@ figure.output.file <- function(directory, name) {
 }
 
 
-# knitr creates this directory only when it actually writes a report image
+# keep report intermediates outside the selected artifact tree
 configure.figure.output <- function(root, report) {
   report <- match.arg(report, c('contigs', 'checkv'))
-  root <- path.expand(root)
-  if (!startsWith(root, '/')) root <- file.path(getwd(), root)
+  report.root <- getOption('coprolite.report.images.dir', tempdir())
+  report.root <- path.expand(report.root)
+  if (!startsWith(report.root, '/')) {
+    report.root <- file.path(getwd(), report.root)
+  }
   knitr::opts_chunk$set(fig.path = paste0(
-    figure.output.directory(root, paste0('report_', report)), '/'
+    figure.output.directory(report.root, paste0('report_', report)), '/'
   ))
   invisible(NULL)
 }

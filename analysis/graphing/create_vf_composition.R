@@ -6,6 +6,11 @@
 
 
 create.vf.composition <- function(data, palette, separate = FALSE) {
+  data$vf.category <- droplevels(factor(data$vf.category))
+  groups <- if (all(startsWith(as.character(data$layout), "origin_"))) {
+    vf.group.order(tibble(origin = as.character(data$group)), "origin")
+  } else c("pal", "pre", "ind")
+  data$group <- factor(data$group, intersect(groups, as.character(data$group)))
   empty <- data %>% distinct(group, lifestyle, total.vf.orfs) %>%
     filter(total.vf.orfs == 0)
   plot <- ggplot(data, aes(x = if (separate) lifestyle else group,
@@ -111,6 +116,10 @@ create.vf.downsampling <- function(summary, palette, mapping,
 
 create.vf.presence <- function(data, separate = FALSE, unit = "contigs",
                                 mean = FALSE) {
+  groups <- if (all(startsWith(as.character(data$layout), "origin_"))) {
+    vf.group.order(tibble(origin = as.character(data$group)), "origin")
+  } else c("pal", "pre", "ind")
+  data$group <- factor(data$group, intersect(groups, as.character(data$group)))
   population <- all(startsWith(as.character(data$layout), "origin_"))
   label.prefix <- if (population) "" else "n = "
   label.size <- if (population) 2.3 else 3
