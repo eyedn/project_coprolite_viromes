@@ -124,28 +124,32 @@ per sample. CheckV summaries use `total_bacterial_orfs` in place of the old
 `eligible_bacterial_orfs` field.
 
 The active reports are `analysis/analysis_contigs.Rmd` and
-`analysis/analysis_checkvhits.Rmd`. Both use unsuffixed set B inputs from
-`data/20261019` and reject tables without full-pool `VFDB_setB` provenance.
-The contig report writes plots and derived CSV exports under
-`figures/VFDB_setB/`; the CheckV report retains `figures/checkv/`.
+`analysis/analysis_checkvhits.Rmd`. Both analyze VFDB set A inputs from the
+configured data directory and reject tables without compatible full-pool
+provenance.
+Their selected figures and accompanying CSV tables are organized into
+separate figure-family directories. The reports use SVG figures and CSV
+tables; knitr render images are kept outside the analysis outputs.
+
 The ORF inventory is counted in 100,000-row chunks and is not copied to the
-figures directory. Phage-level plots retain full-data violins and boxplots
-without individual points. CheckV prevalence plots show means and genome
-counts (including zero prevalence) by CheckV lifestyle and by sample category.
-The category plot pools lifestyles. Sample prevalence
-and eligibility come from `sample_vf_stats`; setup exposes
+figure outputs. The contig report retains lifestyle summaries, VF prevalence,
+mapped-category composition, presence/absence, downsampling summaries and
+examples, and SourceTracker figures and summary data. The CheckV report retains
+conservative-trimming genome composition and presence/absence, balanced
+downsampling summaries and examples, and annotated genome maps. Contig
+composition and presence summaries display All, Lytic, and Temperate; All pools
+known-lifestyle counts before proportions are calculated. Unknown or
+unclassified lifestyles are excluded and reported in figure captions. Sample
+prevalence and eligibility come from `sample_vf_stats`; setup exposes
 `MIN_TOTAL_ORFS <- 5L` and retains samples with totals **greater than** that
-value. Existing bootstrap, downsampling, coverage, and differential
-representation methods remain. Qualifying VFDB IDs without reference metadata
-remain in hit-count and differential-representation tables. The denominator
-label is “Qualifying VFDB-hit ORFs / all Prokka ORFs”; these are bacterial-mode
-calls on predicted phage contigs.
+value. Qualifying VFDB IDs without reference metadata remain in
+hit-count tables. The denominator label is “Qualifying VFDB-hit ORFs / all
+Prokka ORFs”; these are bacterial-mode calls on predicted phage contigs.
 
 The CheckV report consumes regenerated full-pool products and analyzes only
-conservative trimming, with category facets for CheckV lifestyle and
-column-specific means and genome counts. PhaGCN plots remain commented. Its external selected
-network-contig analysis remains explicitly historical. Both active reports
-reject missing or incompatible pool/version markers.
+conservative trimming. PhaGCN plots remain commented. Its external
+selected-network-contig analysis remains explicitly historical. Both active
+reports reject missing or incompatible pool/version markers.
 
 Rerun order: validate representative Hoffman2 searches for both databases,
 complete stages 3 and 4 (both references and both CheckV filters), complete
