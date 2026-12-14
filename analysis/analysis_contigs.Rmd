@@ -46,14 +46,15 @@ figs.dir <- getOption(
 )
 configure.figure.output(figs.dir, "contigs")
 contig.lifestyle.figs.dir <- file.path(figs.dir, "figure3_subplotsAndData")
+contig.figure4.dir <- file.path(figs.dir, "figure4_subplotsAndData")
 contig.prevalence.figs.dir <- file.path(
-  figs.dir, "figure4_subplotsAndData", "contigsVFOrfsPerAllOrfs"
+  contig.figure4.dir, "contigsVFOrfsPerAllOrfs"
 )
 contig.full.pool.figs.dir <- file.path(
-  figs.dir, "figure4_subplotsAndData", "contigsVFComposition"
+  contig.figure4.dir, "contigsVFComposition"
 )
 contig.downsampling.figs.dir <- file.path(
-  figs.dir, "figure4_subplotsAndData", "contigsVFDownsampledComposition"
+  contig.figure4.dir, "contigsVFDownsampledComposition"
 )
 contig.examples.figs.dir <- file.path(
   contig.downsampling.figs.dir, "contigsVFDownsamplingExamples"
@@ -247,7 +248,8 @@ cat("### Phage-level lifestyle and VFDB statistics\n\nThe unit in these descript
 # read and validate one threshold-consistent row per predicted phage contig.
 phage.columns <- c(
   "category", "origin", "sample", "contig_id", "lifestyle",
-  "contig_length", "total_bacterial_orfs", "qualifying_vf_orfs",
+  "contig_length", "total_bacterial_orfs", "ec_labeled_orfs",
+  "qualifying_vf_orfs",
   "vf_orf_prevalence", "vf_covered_bases", "vf_contig_coverage",
   "orf_pool", "vfdb_version"
 )
@@ -257,6 +259,34 @@ phage.vf.stats <- data.table::fread(
 )
 validate.vf.pool(phage.vf.stats, vfdb.version)
 
+```
+
+```{r contig-orf-counts}
+# count Prokka ORFs across all lifestyles after excluding BEL and ENG
+contig.orf.counts <- phage.vf.stats %>%
+  filter(!origin %in% EXCLUDED.ORIGINS) %>%
+  summarise(
+    total_orfs = sum(total_bacterial_orfs),
+    ec_orfs = sum(ec_labeled_orfs),
+    .by = c(category, origin)
+  )
+readr::write_csv(
+  contig.orf.counts %>%
+    summarise(
+      total_orfs = sum(total_orfs), ec_orfs = sum(ec_orfs), .by = category
+    ) %>%
+    arrange(match(category, c("pal", "pre", "ind"))),
+  figure.output.file(contig.figure4.dir, "contigsOrfCountsByCategory.csv")
+)
+readr::write_csv(
+  contig.orf.counts %>%
+    summarise(
+      total_orfs = sum(total_orfs), ec_orfs = sum(ec_orfs), .by = origin
+    ) %>%
+    rename(population = origin) %>%
+    arrange(population),
+  figure.output.file(contig.figure4.dir, "contigsOrfCountsByPopulation.csv")
+)
 ```
 
 ```{r contig-category-composition, results='asis', fig.width=17, fig.height=8}

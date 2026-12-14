@@ -74,8 +74,8 @@ checkv.required.columns <- list(
   ),
   vf.stats = c(
     "checkv_filter", "genome_id", "checkv_contig_id", "category",
-    "origin", "sample", "total_bacterial_orfs", "qualifying_vf_orfs",
-    "vf_present",
+    "origin", "sample", "total_bacterial_orfs", "ec_labeled_orfs",
+    "qualifying_vf_orfs", "vf_present",
     "vf_orf_prevalence"
   )
 )
@@ -213,6 +213,21 @@ if (nrow(vf.plot.data) != nrow(checkv.vf.stats) ||
   stop(bundle$label, " VF-stat join duplicated genome rows")
 }
 
+```
+
+```{r genome-orf-counts}
+# count Prokka ORFs across all conservative genomes outside BEL and ENG
+readr::write_csv(
+  checkv.tables$vf.stats %>%
+    filter(!origin %in% EXCLUDED.ORIGINS) %>%
+    summarise(
+      total_orfs = sum(total_bacterial_orfs),
+      ec_orfs = sum(ec_labeled_orfs),
+      .by = category
+    ) %>%
+    arrange(match(category, analysis.categories)),
+  figure.output.file(checkv.figure4.dir, "genomesOrfCountsByCategory.csv")
+)
 ```
 
 ## Shared VF-category preparation
