@@ -3,11 +3,11 @@ The scripts in this repository comprise the bioinformatic pipeline used to
 collect and analyze publicly available human gut metagenomic sequence data. 
 Samples in this project were from modern-industrial, modern-non-industrial, and 
 paleofecal samples, known as coprolites. The pipeline can be run in a Linux 
-environment. Statistical analysis and visualization were performed in an .Rmd 
-file. NOTE: Associated paper lables historical periods as pre-historic,
+environment. Statistical analysis and visualization were performed in .Rmd
+files. NOTE: Associated paper labels historical periods as pre-historic,
 non-industrial modern, and industrial modern. Prefixes for variables and files
 in this pipeline use "pal" for pre-historic, "pre" for non-industrial modern,
-and "ind" for industial modern. The written paper does not use these
+and "ind" for industrial modern. The written paper does not use these
 conventions.
 
 ## Overview of Pipeline
@@ -21,13 +21,13 @@ The supported analysis workflow has four major stages:
 4. Analyze complete CheckV genomes for both trimming filters:
    `pipeline/4_analyze_checkv_genomes.sh`
 
-Run each major stage for every included origin with `run_step.sh`, completing
+Run stages 1--3 for every included origin with `run_step.sh`, completing
 the stages in order. After stage 2 has completed for all origins, run
 `pipeline/2a_get_prediction_counts.sh` with the `all` origin. It produces
 `lifestyle_counts.csv`, `bac_on_phage_ec_counts.csv`, and
-`vir_on_phage_ec_counts.csv`; the latter is retained even though the active
-report does not currently consume it. Its supporting scripts are in
-`pipeline/2a_supplement/` and use the `2b_{number}_...` name pattern.
+`vir_on_phage_ec_counts.csv`. The active contig report uses only the lifestyle
+counts. The supporting scripts are in `pipeline/2a_supplement/` and use the
+`2b_{number}_...` name pattern.
 
 Stages 3 and 4 search **every bacterial-mode Prokka FAA protein**, joining
 exact FAA identifiers to GFF CDS identifiers. Hypothetical proteins, EC-labeled
@@ -73,9 +73,9 @@ Set B uses the filenames above. Set A inserts `_VFDB_setA` before `.csv` for
 all products, including `phage_vf_orfs_VFDB_setA.csv` and
 `sample_vf_stats_VFDB_setA.csv`.
 
-Step 4 is filter-specific rather than sample-origin-specific. `run_step.sh`
-submits one single-task job named `checkv-conservative` and one named
-`checkv-aggressive`. Each job reads the following immutable inputs:
+Step 4 runs once per trimming filter. `run_step.sh` submits one single-task
+array for each of `checkv-conservative` and `checkv-aggressive`. Prepare the
+following inputs for both filters before submitting stage 4:
 
 * `checkv_input/<filter>/genomes.fa.gz`
 * `checkv_input/<filter>/quality_summary.tsv`
@@ -132,21 +132,25 @@ Both reports export lower camel case SVG and CSV filenames. Lifestyle
 summaries, ORF counts, and SourceTracker exports go at the output root.
 EC and VF results go in their figure-family folders, with separate numbered
 folders for downsampling examples. The default export folder is `outputs`
-alongside the data directory. Use the `coprolite.figs.dir` R option to override
-it. HTML reports and knitr images are kept separately.
+alongside the top-level `data` folder. Use the `coprolite.figs.dir` R option to
+override it. HTML reports and knitr images are kept separately.
 
-The ORF inventory is counted in 100,000-row chunks and is not copied to the
-figure outputs. The contig report retains lifestyle summaries, EC labeling,
-VF prevalence, mapped-category composition, presence/absence, downsampling
-summaries and examples, and SourceTracker figures and summary data. The CheckV
-report retains conservative-trimming genome composition and presence/absence,
-balanced downsampling summaries and examples, and annotated genome maps. Contig
-composition and presence summaries display All, Lytic, and Temperate; All pools
+The contig report reads the ORF inventory in 100,000-row chunks for VF-category
+analysis. ORF count tables summarize total and EC-labeled ORFs by category in
+both reports and by population in the contig report. The contig report retains
+lifestyle summaries, EC labeling, VF prevalence, mapped-category composition,
+presence/absence, downsampling summaries and examples, and SourceTracker
+figures and summary data. The CheckV report retains conservative-trimming
+genome composition and presence/absence, balanced downsampling summaries and
+examples, and annotated genome maps. Contig composition and presence summaries
+display All, Lytic, and Temperate; All pools
 known-lifestyle counts before proportions are calculated. Unknown or
 unclassified lifestyles are excluded and reported in figure captions. Sample
-prevalence and eligibility come from `sample_vf_stats`; setup exposes
-`MIN_TOTAL_ORFS <- 5L` and retains samples with totals **greater than** that
-value. Qualifying VFDB IDs without reference metadata remain in
+VF prevalence comes from `sample_vf_stats`. The prevalence plots retain samples
+with more than 100 lifestyle predictions and more than 5 bacterial ORFs
+(`MIN_TOTAL_ORFS <- 5L`). The EC-labeled ORF fraction uses the same lifestyle
+cutoff and at least one ORF, with group, population, and balanced group
+comparisons. Qualifying VFDB IDs without reference metadata remain in
 hit-count tables. The denominator label is “Qualifying VFDB-hit ORFs / all
 Prokka ORFs”; these are bacterial-mode calls on predicted phage contigs.
 
@@ -156,12 +160,14 @@ pool/version markers.
 
 ### Render the reports locally
 
-With R, Pandoc, the report packages, and the configured input tables available
-locally, run either report from the repository root.
+With R, Pandoc, the report packages, and the prepared input tables available
+locally, set `BASE.DIR` to this checkout's `metagenomic_pipeline/analysis/`
+directory and `data.dir` to the local input directory in each report's setup.
+Run either report from the repository root.
 
 ```bash
-Rscript -e 'rmarkdown::render("analysis/analysis_contigs.Rmd")'
-Rscript -e 'rmarkdown::render("analysis/analysis_checkvhits.Rmd")'
+Rscript -e 'rmarkdown::render("metagenomic_pipeline/analysis/analysis_contigs.Rmd")'
+Rscript -e 'rmarkdown::render("metagenomic_pipeline/analysis/analysis_checkvhits.Rmd")'
 ```
 
 The reports read the prepared input tables directly and can be rerun without
@@ -170,7 +176,7 @@ submitting cluster jobs.
 Rerun order: validate representative Hoffman2 searches for both databases,
 complete stages 3 and 4 (both references and both CheckV filters), complete
 stages 3a and 4a, copy regenerated products to the report's configured
-`data_dir`, then render the reports. Historical restricted-pool results must
+`data.dir`, then render the reports. Historical restricted-pool results must
 not be relabeled or activated as full-pool results.
 
 `pipeline/1a_get_combined_contig_stats.sh` is optional assembly/QC metadata;
@@ -178,32 +184,39 @@ it is not required for the active analysis workflow.
 
 ### External and manual analysis prerequisites
 
-The active report reads all inputs from its configured local `data_dir`. Copy
-the following external/manual inputs into that directory before rendering:
+Copy the following inputs into the configured local `data.dir` before
+rendering:
 
-* SourceTracker output in `sourcetracker_output/`, including
-  `mixing_proportions.txt` and `mixing_proportions_stds.txt`.
-* VFDB metadata as `VFs.csv`.
+* Both reports use VFDB metadata as `VFs.csv`.
+* The contig report uses `mixing_proportions.txt` and
+  `mixing_proportions_stds.txt` in `sourcetracker_output/`.
+* The CheckV report uses `checkv_viral_cds_conservative.csv` from stage 4a and
+  `gene_features_selected9.tsv`. It also reads `checkv_hmms.tsv` when the
+  feature table's genome IDs match the selected genomes.
 
 ## Description of Pipeline Files and Directories in `main`
 The associated pipeline stage is shown in brackets at the end of each heading.
 
 ### `./run_step.sh` [General/All]
-`run_step.sh` is the supported launcher for pipeline entrypoints. It accepts
-one script path:
+`run_step.sh` is the supported Slurm launcher for pipeline entrypoints. It
+uses `$SCRATCH/project_coprolite_viromes` as the processing directory. From
+the repository root, set the code directory and pass one script path, as in
+the stage 1 example below.
 
-```
-./run_step.sh pipeline/<script>.sh
+```bash
+export VIROME_CODE_DIR="$PWD/metagenomic_pipeline"
+cd "$VIROME_CODE_DIR"
+./run_step.sh pipeline/1_download_and_assembly.sh
 ```
 
 For stages 1--3, it prompts for a sample group and submits one job array for
 each origin in that group. For auxiliary scripts with a `{number}a_` prefix,
-it submits a single `all` job. Stage 4 is a special case: it submits one
-single-task job for each CheckV filter, `checkv-conservative` and
-`checkv-aggressive`.
+it submits a single `all` task. Stage 4 submits two single-task arrays, named
+`checkv-conservative.4_analyze_checkv_genomes` and
+`checkv-aggressive.4_analyze_checkv_genomes`.
 
 ### `./run_ori.sh` [General/All]
-`run_ori.sh` is the lower-level Hoffman2 submission wrapper used by
+`run_ori.sh` is the lower-level Hoffman2 Slurm submission wrapper used by
 `run_step.sh`. It submits a job array for an individual origin, or a
 single-task job for `all` and filter-specific CheckV origins. Its valid sample
 origins include paleofecal (`pal-*`), industrial (`ind-*`), and non-industrial
@@ -245,8 +258,8 @@ helpers in `pipeline/2a_supplement/`.
 ### `./download/` [1]
 The `download` directory contains scripts that download SRA runs with
 `prefetch` and `fasterq-dump`, perform adapter trimming and quality control
-with Trim Galore, and remove human reads with Bowtie2. For paired reads, a pair
-is discarded only when both reads align to the human reference.
+with Trim Galore, and remove human reads with Bowtie2. Paired reads are retained
+when they fail to align concordantly to the human reference.
 
 ### `./megahit_assembly/` [1]
 The `megahit_assembly` directory assembles cleaned reads with MEGAHIT and
@@ -254,9 +267,10 @@ prepares the contig FASTA used by later contig-level stages. Eligible
 paleofecal assemblies run PyDamage; `pal-AWC`, `pal-BMS`, `pal-ZAP`, and all
 non-paleofecal origins do not. For a PyDamage-eligible assembly, the workflow
 retains an unfiltered backup,
-`<origin>_<sample>_all_contigs.fa.unfiltered.fa`, and writes the filtered
-`<origin>_<sample>_all_contigs.fa` consumed by stages 2 and 3. PyDamage results
-are retained under the assembly's `pydamage/` directory.
+`<origin>_<sample>_all_contigs.fa.unfiltered.fa`. Stages 2 and 3 read
+`<origin>_<sample>_all_contigs.fa`, which falls back to the unfiltered contigs
+if no results CSV is available or filtering yields an empty FASTA. PyDamage
+results are retained under the assembly's `pydamage/` directory.
 
 ### `./prokka_annotations/` [2]
 The `prokka_annotations` directory annotates predicted phage contigs with
@@ -281,6 +295,9 @@ for historical analyses that are not active pipeline entrypoints.
 
 ### `./source_tracking/` [Manual QC/Analysis]
 Run `source_tracking/get_biom.sh` to profile cleaned reads with MetaPhlAn.
+The wrapper requires the `mpa` environment and the `bowtie2/2.4.2` module.
+Set the scratch project and MetaPhlAn database paths in the wrapper for your
+installation.
 After the profiling jobs finish, run these commands from the directory
 containing the profiles.
 
