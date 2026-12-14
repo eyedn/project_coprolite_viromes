@@ -6,7 +6,7 @@
 ###############################################################################
 
 
-# sourcing this file only defines functions; workers activate explicitly.
+# sourcing this file only defines functions; workers activate explicitly
 initialize_conda() {
     export PYTHONDONTWRITEBYTECODE=1 PYTHONNOUSERSITE=1
     unset PYTHONHOME PYTHONPATH
@@ -21,7 +21,7 @@ initialize_conda() {
         fi
     fi
     module load miniforge/24.3.0-0 || return
-    # initialize explicitly even if an interactive shell provided conda.
+    # initialize explicitly even if an interactive shell provided conda
     local conda_base
     conda_base=$(conda info --base) || return
     source "$conda_base/etc/profile.d/conda.sh" || return
@@ -32,7 +32,7 @@ activate_environment() {
     initialize_conda || return
     case "$environment" in
         python)
-            # the replacement prefix is provisioned before deployment.
+            # the replacement prefix is provisioned before deployment
             conda activate "${python_env:-$HOME/virome_envs/python}" || return
             ;;
         qc|prokka|phabox|msa)

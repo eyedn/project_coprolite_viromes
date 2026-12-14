@@ -139,9 +139,10 @@ export.contig.vf.downsampling <- function(data, directory,
         suffix <- sprintf("%02d", iteration)
         export.vf.layout(
           filter(draws, .data$iteration == .env$iteration),
-          file.path(examples.directory, suffix), paste0(stem, "_", suffix),
+          figure.output.directory(examples.directory, suffix),
+          paste0(stem, suffix),
           data$palette, presence, caption = caption,
-          summary.name = paste0(stem, "Summary_", suffix, ".csv"),
+          summary.name = paste0(stem, "Summary", suffix, ".csv"),
           display = FALSE)
       }
     }

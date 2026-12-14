@@ -7,7 +7,7 @@
 
 
 
-# submit before environment setup; the log directory must already exist.
+# submit before environment setup; the log directory must already exist
 code_dir="${VIROME_CODE_DIR:-$HOME/project_coprolite_viromes}"
 source "$code_dir/general_bash_functions/slurm.sh"
 if [[ -z ${SLURM_JOB_ID:-} && ${1:-} != -h && ${1:-} != --help ]]; then
@@ -90,7 +90,8 @@ if [[ -z "${pydmg_thresh}" || "${pydmg_thresh}" == "-" ]]; then
     pydmg_thresh="0.5"
 fi
 
-# sample ID default derived from contigs filename (strip common fasta extensions)
+# sample ID default derived from contigs filename (strip common fasta
+# extensions)
 if [[ -z "${sample_id_in}" || "${sample_id_in}" == "-" ]]; then
     sample_id="$(basename "$contigs" | sed 's/\.[Ff][Aa]\([Ss][Tt]\)\{0,1\}[Aa]*$//')"
 else

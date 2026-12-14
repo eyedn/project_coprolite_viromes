@@ -6,7 +6,7 @@
 ###############################################################################
 
 
-# define timestamp for all echo commands 
+# define timestamp for all echo commands
 timestamp() {
         # current time
         date +"%T_%d-%m-%Y"

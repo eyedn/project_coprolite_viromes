@@ -5,7 +5,7 @@
 ###############################################################################
 
 
-# validate the regenerated full bacterial Prokka denominator contract.
+# validate the regenerated full bacterial Prokka denominator contract
 validate.vf.pool <- function(data, version) {
   required.columns <- c("orf_pool", "vfdb_version")
   if (!all(required.columns %in% names(data)) ||

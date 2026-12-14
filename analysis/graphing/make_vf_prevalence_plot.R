@@ -5,7 +5,7 @@
 ###############################################################################
 
 
-# summaries and layers use exactly the same finite genome observations.
+# summaries and layers use exactly the same finite genome observations
 make.vf.prevalence.plot <- function(data, lifestyle.column, lifestyle.label,
                                      facet.categories = TRUE) {
   data <- data %>% filter(is.finite(vf.orf.prevalence))

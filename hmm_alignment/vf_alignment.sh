@@ -22,18 +22,18 @@ done
 
 activate_environment python || return 1
 
-# define input variables.
+# define input variables
 origin=$1
 project_dir=$2
 num_cores=$3
 
-# define sample variables.
+# define sample variables
 sample_record=$(select_record \
     "${project_dir}/samples/${origin}_samples.txt") || exit 2
 read -r sample accession_ids <<< "$sample_record"
 label="bac_on_phage"
 
-# define directories and files.
+# define directories and files
 alignment_dir="${project_dir}/alignment"
 annotations_dir="${project_dir}/genome_annotation/\
 ${origin}_${sample}_annotation_${label}"
@@ -43,7 +43,7 @@ orfs_file="${annotations_dir}/${sample}.faa"
 phamer_file="${prediction_dir}/phamer_prediction.csv"
 
 
-# return 0 for a nonempty FASTA, 10 for zero records, and 1 for malformed data.
+# return 0 for a nonempty FASTA, 10 for zero records, and 1 for malformed data
 check_faa_stream() {
     awk '
         BEGIN { records = 0; invalid = 0 }
@@ -74,7 +74,7 @@ check_faa_stream() {
 }
 
 
-# return 0 only when a valid PhaMer table contains all non-phage predictions.
+# return 0 only when a valid PhaMer table contains all non-phage predictions
 check_all_non_phage() {
     local phamer_path=$1
 
@@ -130,7 +130,7 @@ check_all_non_phage() {
 }
 
 
-# validate VF-specific empty inputs before calling the generic aligner.
+# validate VF-specific empty inputs before calling the generic aligner
 faa_status=1
 if [ -f "${orfs_file}" ]; then
     if check_faa_stream < "${orfs_file}"; then
@@ -184,7 +184,7 @@ if [ "${faa_status}" -ne 0 ]; then
 fi
 
 
-# search each reference independently against the complete bacterial FAA.
+# search each reference independently against the complete bacterial FAA
 for version in VFDB_setA VFDB_setB; do
     case "$version" in
         VFDB_setA) db_file="${ref_db}/VFDB_setA_pro_20230917.txt" ;;

@@ -48,7 +48,7 @@ prepare.checkv.genome.maps <- function(stats, metadata, features, viral.cds,
     stop("Invalid or missing genome lengths for maps")
   }
 
-  # rank independently of sample eligibility; mapped ties use genome IDs.
+  # rank independently of sample eligibility; mapped ties use genome IDs
   mapped <- prepare.checkv.vf.categories(features, vf.reference)
   mapped.counts <- mapped$features %>%
     filter(vf.category != "Unmapped VF category") %>%
@@ -143,7 +143,7 @@ prepare.checkv.genome.maps <- function(stats, metadata, features, viral.cds,
     stop("Missing complete viral-CDS input for a selected genome")
   }
 
-  # preserve the CheckV source columns; only nonblank database hits are drawn.
+  # preserve the CheckV source columns; only nonblank database hits are drawn
   checkv <- NULL
   if (!is.null(checkv.features)) {
     required <- c("contig_id", "gene_num", "start", "end", "strand", "gc",

@@ -6,7 +6,7 @@
 ###############################################################################
 
 
-# validate before any worker creates output or starts software.
+# validate before any worker creates output or starts software
 validate_cpus() {
     local requested=${1:-}
     local allocated=${SLURM_CPUS_PER_TASK:-${SLURM_CPUS_ON_NODE:-$requested}}
@@ -20,7 +20,7 @@ validate_cpus() {
     export MKL_NUM_THREADS="$requested" NUMEXPR_NUM_THREADS="$requested"
 }
 
-# select physical manifest records, including a final unterminated record.
+# select physical manifest records, including a final unterminated record
 select_record() {
     local manifest=$1
     local index=${SLURM_ARRAY_TASK_ID:-}
@@ -56,7 +56,7 @@ manifest_count() {
     ' "$manifest"
 }
 
-# callers supply the established log directory and worker argument order.
+# callers supply the established log directory and worker argument order
 submit_slurm() {
     local job_name=$1 log_dir=$2 count=$3 cpus=$4 memory=$5 mail_type=$6
     shift 6

@@ -5,7 +5,7 @@
 ###############################################################################
 
 
-# create one descriptive phage-level lifestyle-by-VFDB plot.
+# create one descriptive phage-level lifestyle-by-VFDB plot
 create.phage.vf.plot <- function(data, statistic, facet.variable,
                                  plot.title, y.title) {
   category.labels <- c(

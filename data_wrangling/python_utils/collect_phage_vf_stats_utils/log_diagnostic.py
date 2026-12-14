@@ -16,7 +16,7 @@ import time
 def log_diagnostic(message, started_at):
     """Report elapsed seconds and peak RSS, never current or virtual memory."""
     peak_rss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
-    # macOS reports bytes; Linux reports KiB. Convert both to MiB.
+    # convert the peak RSS to MiB. macOS reports bytes and Linux reports KiB
     divisor = 1024 * 1024 if sys.platform == "darwin" else 1024
     timestamp = datetime.now(timezone.utc).isoformat(timespec="seconds")
     elapsed = time.monotonic() - started_at

@@ -42,7 +42,6 @@ create_metabolic_jitter <- function(data, classes, file_name, plot_dir) {
                position = position_jitterdodge(jitter.width = 0.55,
                                                dodge.width = 0.85)) +
     geom_violin(aes(color = cat), fill = "white") +
-    # geom_boxplot(outlier.shape = NA, aes(color = cat), fill = "white") +
     scale_fill_manual(labels = c("Paleosample", "Pre-Industrial", "Industrial"),
                       values = rev(brewer.pal(9, "Greys")[c(3,5,8)])) +
     labs(fill = "Categories", y = "Scaled log(CPM + 1)",

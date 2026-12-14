@@ -127,16 +127,20 @@ The active reports are `analysis/analysis_contigs.Rmd` and
 `analysis/analysis_checkvhits.Rmd`. Both analyze VFDB set A inputs from the
 configured data directory and reject tables without compatible full-pool
 provenance.
-Their selected figures and accompanying CSV tables are organized into
-separate figure-family directories. The reports use SVG figures and CSV
-tables; knitr render images are kept outside the analysis outputs.
+
+Both reports export lower camel case SVG and CSV filenames. Lifestyle
+summaries, ORF counts, and SourceTracker exports go at the output root.
+EC and VF results go in their figure-family folders, with separate numbered
+folders for downsampling examples. The default export folder is `outputs`
+alongside the data directory. Use the `coprolite.figs.dir` R option to override
+it. HTML reports and knitr images are kept separately.
 
 The ORF inventory is counted in 100,000-row chunks and is not copied to the
-figure outputs. The contig report retains lifestyle summaries, VF prevalence,
-mapped-category composition, presence/absence, downsampling summaries and
-examples, and SourceTracker figures and summary data. The CheckV report retains
-conservative-trimming genome composition and presence/absence, balanced
-downsampling summaries and examples, and annotated genome maps. Contig
+figure outputs. The contig report retains lifestyle summaries, EC labeling,
+VF prevalence, mapped-category composition, presence/absence, downsampling
+summaries and examples, and SourceTracker figures and summary data. The CheckV
+report retains conservative-trimming genome composition and presence/absence,
+balanced downsampling summaries and examples, and annotated genome maps. Contig
 composition and presence summaries display All, Lytic, and Temperate; All pools
 known-lifestyle counts before proportions are calculated. Unknown or
 unclassified lifestyles are excluded and reported in figure captions. Sample
@@ -147,9 +151,21 @@ hit-count tables. The denominator label is “Qualifying VFDB-hit ORFs / all
 Prokka ORFs”; these are bacterial-mode calls on predicted phage contigs.
 
 The CheckV report consumes regenerated full-pool products and analyzes only
-conservative trimming. PhaGCN plots remain commented. Its external
-selected-network-contig analysis remains explicitly historical. Both active
-reports reject missing or incompatible pool/version markers.
+conservative trimming. Both active reports reject missing or incompatible
+pool/version markers.
+
+### Render the reports locally
+
+With R, Pandoc, the report packages, and the configured input tables available
+locally, run either report from the repository root.
+
+```bash
+Rscript -e 'rmarkdown::render("analysis/analysis_contigs.Rmd")'
+Rscript -e 'rmarkdown::render("analysis/analysis_checkvhits.Rmd")'
+```
+
+The reports read the prepared input tables directly and can be rerun without
+submitting cluster jobs.
 
 Rerun order: validate representative Hoffman2 searches for both databases,
 complete stages 3 and 4 (both references and both CheckV filters), complete
@@ -168,8 +184,6 @@ the following external/manual inputs into that directory before rendering:
 * SourceTracker output in `sourcetracker_output/`, including
   `mixing_proportions.txt` and `mixing_proportions_stds.txt`.
 * VFDB metadata as `VFs.csv`.
-* Selected-network-contig inputs: `proteins_all_ids.txt`,
-  `proteins_best_ids.txt`, and `proteins_all_hits_formatted.csv`.
 
 ## Description of Pipeline Files and Directories in `main`
 The associated pipeline stage is shown in brackets at the end of each heading.
@@ -225,8 +239,8 @@ followed by its `all` aggregate.
 * Stage 4: `4_analyze_checkv_genomes.sh`
 * Stage-4 CheckV aggregation: `4a_get_checkv_genome_stats.sh`
 
-The retained `pipeline/2a_supplement/2b_*` helpers are called by the stage-2
-aggregate; they are not separate workflow stages.
+The stage-2 aggregate calls the lifestyle and bacterial and viral EC count
+helpers in `pipeline/2a_supplement/`.
 
 ### `./download/` [1]
 The `download` directory contains scripts that download SRA runs with
@@ -250,8 +264,8 @@ Prokka for bacterial and viral gene calls. Stage 3 uses the bacterial-on-phage
 annotations when it evaluates VFDB hits.
 
 ### `./phabox_predictions/` [2]
-The `phabox_predictions` directory runs PhaBOX tools for phage-contig
-identification, lifestyle prediction, family prediction, and host prediction.
+Stage 2 uses PhaBOX for phage-contig identification and lifestyle prediction.
+The directory also contains standalone family and host prediction helpers.
 
 ### `./hmm_alignment/` [3]
 The `hmm_alignment` directory runs the active VFDB HMM alignment for proteins
@@ -266,13 +280,55 @@ CheckV genome-statistics validation and aggregation. It also retains helpers
 for historical analyses that are not active pipeline entrypoints.
 
 ### `./source_tracking/` [Manual QC/Analysis]
-The `source_tracking` directory is a separate manual prerequisite, not a
-`run_step.sh` stage. Its `get_biom.sh` script runs MetaPhlAn for cleaned reads;
-the documented follow-up commands merge profiles, retain species-level taxa,
-create a BIOM table and mapping file, and run SourceTracker2. After this manual
-workflow completes, copy its `sourcetracker_output/` directory, including
-`mixing_proportions.txt` and `mixing_proportions_stds.txt`, into the active
-report's `data_dir` before rendering.
+Run `source_tracking/get_biom.sh` to profile cleaned reads with MetaPhlAn.
+After the profiling jobs finish, run these commands from the directory
+containing the profiles.
+
+```bash
+conda activate mpa
+merge_metaphlan_tables.py *_fastq_clean_profile.out > combined_profile.out
+
+# retain the header and species-level taxa
+awk 'NR == 2 || $1 ~ /\|s__/' combined_profile.out \
+    > combined_profile_species_only.tsv
+
+# convert relative abundances to integer pseudo-counts
+awk '
+    BEGIN {FS = OFS = "\t"}
+    NR == 1 {print; next}
+    {for (i = 2; i <= NF; i++) $i = int($i * 1000 + 0.5); print}
+' combined_profile_species_only.tsv > combined_profile_species_only_counts.tsv
+
+biom convert \
+    -i combined_profile_species_only_counts.tsv \
+    -o combined_profile_species_only_counts.biom \
+    --table-type="OTU table" \
+    --to-hdf5
+biom summarize-table -i combined_profile_species_only_counts.biom
+
+# assign source environments and identify coprolite sinks
+{
+    printf 'SampleID\tSourceSink\tEnv\n'
+    sed -n '2p' combined_profile.out | tr '\t' '\n' | tail -n +2 | awk '
+        /^ind-source_/ {print $1 "\tsource\tIndustrial"; next}
+        /^pre-source_/ {print $1 "\tsource\tNonIndustrial"; next}
+        /^soil_/ {print $1 "\tsource\tSoil"; next}
+        /^pal-/ {print $1 "\tsink\tCoprolite"; next}
+    '
+} > mapping.txt
+
+conda activate st2_real
+sourcetracker2 gibbs \
+    -i combined_profile_species_only_counts.biom \
+    -m mapping.txt \
+    -o sourcetracker_output \
+    --source_rarefaction_depth 2500 \
+    --sink_rarefaction_depth 2500 \
+    --jobs 4
+```
+
+Copy the resulting `sourcetracker_output/` directory into the report's
+configured data directory before rendering.
 
 ## Overview of Statistical Analysis
 
@@ -280,9 +336,5 @@ The `analysis` directory holds the reports and their statistics, graphing,
 and miscellaneous helpers:
 
 * `analysis/analysis_contigs.Rmd` is the active contig-level report.
-* `analysis/analysis_checkvhits.Rmd` contains the original selected-network
-  analysis and the complete CheckV-genome analysis. Its selected-genome map
-  accepts `selected.genome.id` and `selected.annotation`; the latter must be
-  `viral`, `bacterial`, or `vf`.
-* `analysis/analysis_before_phage_vf_stats.Rmd` is a preserved historical
-  report and is not part of the active workflow.
+* `analysis/analysis_checkvhits.Rmd` is the active CheckV-genome report and
+  includes annotated maps of the top VF-bearing genomes.

@@ -39,9 +39,7 @@ quality_control() {
 		cores_to_use="$num_cores"
 	fi
 
-	# check for paired on unpaired reads; proceed to...
-	# 	...(1) saving raw reads stats
-	#	...(2) trimming adapters, low quality base, small reads
+	# check read layout before collecting raw read statistics and trimming
 	mkdir -p $fastq_trimmed_dir
 	if [ -f "${fastq_raw_dir}/${id}/${id}_1.fastq.gz" ] && \
 	[ -f "${fastq_raw_dir}/${id}/${id}_2.fastq.gz" ]; then
@@ -77,8 +75,7 @@ quality_control() {
 			${fastq_raw_dir}/${id}/${id}.fastq.gz
 	fi
 
-	# check if paired or unpaired reads trimmed; proceed with...
-	#	...saving trimmed reads data
+	# check read layout before collecting trimmed read statistics
 	if ls ${fastq_trimmed_dir}/${id}/*_1.fq.gz 1> /dev/null 2>&1; then
 		num_1=$($seqtk comp ${fastq_trimmed_dir}/${id}/${id}_val_1.fq.gz | wc -l)
 		num_2=$($seqtk comp ${fastq_trimmed_dir}/${id}/${id}_val_2.fq.gz | wc -l)

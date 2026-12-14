@@ -43,18 +43,20 @@ get_diff_repres_cols <- function(data) {
     pb_1$tick()
   }
   
-  ## 1a) Multiple-testing correction across all Kruskal–Wallis tests
+  ## 1a) multiple-testing correction across all Kruskal–Wallis tests
   kruskal_q <- p.adjust(kruskal_res[, "kruskal_p"], method = "BH")
   
-  ## 2) use Dunn's test for columns with significant Kruskal p-value
+  ## 2) use Dunn's test for columns with a significant Kruskal p-value
   for (i in seq_len(ncol(data))) {
-    # keep original behavior: threshold on raw p; you can change to kruskal_q[i] < 0.05 if desired
+    # keep original behavior: threshold on raw p; you can change to kruskal_q[i]
+    # < 0.05 if desired
     if (kruskal_res[i, "kruskal_p"] < 0.05) {
       capture.output(
         dunn_test_result <- dunn.test(data[, i], groups, method = "bh")
       )
       
-      # the P.adjusted values from Dunn's test are already BH-corrected within this feature
+      # the P.adjusted values from Dunn's test are already BH-corrected within
+      # this feature
       kruskal_res[i, "ind_vs_pre_p"] <- dunn_test_result$P.adjusted[1]
       kruskal_res[i, "ind_vs_pal_p"] <- dunn_test_result$P.adjusted[2]
       kruskal_res[i, "pre_vs_pal_p"] <- dunn_test_result$P.adjusted[3]
@@ -67,7 +69,7 @@ get_diff_repres_cols <- function(data) {
     pb_2$tick()
   }
   
-  ## 2a) Multiple-testing correction across all features for each pairwise contrast
+  ## 2a) correct for multiple testing across features within each contrast
   res_df <- as.data.frame(kruskal_res)
   
   res_df$kruskal_q      <- kruskal_q

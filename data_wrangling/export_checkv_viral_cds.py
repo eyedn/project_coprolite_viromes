@@ -33,7 +33,7 @@ def main():
     with open_gff(gff_path, "rt", encoding="utf-8") as handle:
         features = parse_viral_cds(handle, metadata)
 
-    # validate the entire input before opening the destination for replacement.
+    # validate the entire input before opening the destination for replacement
     with args.output_csv.open("w", newline="", encoding="utf-8") as handle:
         writer = csv.DictWriter(handle, fieldnames=[
             "checkv_filter", "genome_id", "feature_id", "start", "end",

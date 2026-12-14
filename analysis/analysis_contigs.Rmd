@@ -7,7 +7,7 @@ output: html_document
 
 This report compares virome features among paleofecal/coprolite (`pal`),
 modern non-industrial (`pre`), and modern industrial (`ind`) samples. It
-summarizes phage lifestyle, virulence-factor signals,
+summarizes phage lifestyle, EC labeling, virulence-factor signals,
 and SourceTracker-estimated source contributions. Unless stated otherwise,
 group summaries use bootstrap medians. BEL and ENG are excluded; their sample
 columns may already be absent from the input tables.
@@ -15,6 +15,9 @@ columns may already be absent from the input tables.
 ## Analysis setup
 
 ```{r setup, include=FALSE}
+# Aydin Karatas
+# Project Coprolite Viromes
+
 BASE.DIR <- "~/Documents/ucla/research/project_coprolite_viromes/analysis/"
 knitr::opts_chunk$set(root.dir = BASE.DIR)
 
@@ -34,35 +37,38 @@ for (helper in c(
   "graphing/create_cat_voilins.R"
 )) source(file.path(BASE.DIR, helper))
 
-# define the shared random seed, input/output directories, and bootstrap size.
+# define the shared random seed, input/output directories, and bootstrap size
 set.seed(seed = 123)
 data.dir <- "~/Documents/ucla/research/project_coprolite_viromes_NOT_CODE/data/20261019"
 figs.dir <- getOption(
   "coprolite.figs.dir",
   paste0(
     "~/Documents/ucla/research/project_coprolite_viromes_NOT_CODE/",
-    "output20261207"
+    "outputs"
   )
 )
 configure.figure.output(figs.dir, "contigs")
-contig.lifestyle.figs.dir <- file.path(figs.dir, "figure3_subplotsAndData")
-contig.figure4.dir <- file.path(figs.dir, "figure4_subplotsAndData")
-contig.prevalence.figs.dir <- file.path(
-  contig.figure4.dir, "contigsVFOrfsPerAllOrfs"
+contig.composition.dir <- figure.output.directory(
+  figs.dir, "contigsVFComposition"
 )
-contig.full.pool.figs.dir <- file.path(
-  contig.figure4.dir, "contigsVFComposition"
+contig.downsampling.dir <- figure.output.directory(
+  figs.dir, "contigsVFDownsampledComposition"
 )
-contig.downsampling.figs.dir <- file.path(
-  contig.figure4.dir, "contigsVFDownsampledComposition"
+contig.examples.dir <- figure.output.directory(
+  contig.downsampling.dir, "contigsVFDownsamplingExamples"
 )
-contig.examples.figs.dir <- file.path(
-  contig.downsampling.figs.dir, "contigsVFDownsamplingExamples"
+contig.prevalence.dir <- figure.output.directory(
+  figs.dir, "contigsVFOrfsPerAllOrfs"
 )
+contig.ec.dir <- figure.output.directory(figs.dir, "contigsECOrfsPerAllOrfs")
 MAX.ITER <- 1000
 EXCLUDED.ORIGINS <- c("BEL", "ENG")
 EXCLUDED.SAMPLE.PATTERN <- paste0(
   "(^|[._-])(", paste(EXCLUDED.ORIGINS, collapse = "|"), ")([._-]|$)"
+)
+LIFESTYLE.POPULATION.ORDER <- c(
+  "AUT", "AWC", "BMS", "ZAF", "ZAP", "FJI", "MDG", "MEX", "NPL", "PER",
+  "TZA", "CHN", "DNK", "ESP", "USA"
 )
 MIN_TOTAL_ORFS <- 5L
 ```
@@ -73,7 +79,7 @@ All VF analyses select the explicitly suffixed set A tables, even when set B
 files coexist. Full-pool provenance is validated before analysis.
 
 ```{r vf-input-paths}
-# use regenerated set A tables and validate their provenance.
+# use regenerated set A tables and validate their provenance
 vfdb.input.paths <- file.path(data.dir, c(
   phage.stats = "phage_vf_stats_VFDB_setA.csv",
   sample.stats = "sample_vf_stats_VFDB_setA.csv",
@@ -91,7 +97,7 @@ VFDB metadata are reshaped into the identifier and category fields needed to
 annotate subsequent hit-count results.
 
 ```{r vfdb-alignment-format-reference}
-# read VFDB metadata and retain the identifier, name, and category fields.
+# read VFDB metadata and retain the identifier, name, and category fields
 vf.meta.data <- read.csv(
   file = paste0(data.dir, "/VFs.csv"),
   header = TRUE)
@@ -109,7 +115,7 @@ country-level bootstrap medians, a paleofecal-size downsampling sensitivity
 analysis and violin plots.
 
 ```{r lifestyle-boot}
-# read lifestyle counts and remove samples excluded from this analysis.
+# read lifestyle counts and remove samples excluded from this analysis
 lifestyle.counts <- read.csv(
   file = paste0(data.dir, "/lifestyle_counts.csv"),
   header = TRUE,
@@ -119,7 +125,7 @@ lifestyle.counts <- lifestyle.counts %>% select(
   -matches(EXCLUDED.SAMPLE.PATTERN), -any_of("pal.AUT_2612")
   )
 # derive total counts, the unadjusted ratio, a +1 pseudocount ratio for
-# zero-safe comparison, and the temperate fraction.
+# zero-safe comparison, and the temperate fraction
 lifestyle.counts["total", ] <- colSums(lifestyle.counts)
 lifestyle.counts["temp_to_lyt", ] <-
   lifestyle.counts["temperate", ] / lifestyle.counts["virulent", ]
@@ -128,14 +134,14 @@ lifestyle.counts["temp_to_lyt_+1", ] <-
 lifestyle.counts["temp_perc", ] <-
   lifestyle.counts["temperate", ] / lifestyle.counts["total", ]
 lifestyle.counts <- t(lifestyle.counts)
-# retain samples with more than 100 lifestyle predictions before summarizing.
+# retain samples with more than 100 lifestyle predictions before summarizing
 lifestyle.counts <- lifestyle.counts[lifestyle.counts[, "total"] > 100, ]
 lifestyle.counts <- t(lifestyle.counts)
 lifestyle.counts.t <- as.data.frame(t(lifestyle.counts))
 lifestyle.counts.t$group <- sub("\\..*$", "", rownames(lifestyle.counts.t))
 lifestyle.counts.t$country <- sub("^[^.]+\\.([A-Za-z]{3}).*$", "\\1", rownames(lifestyle.counts.t))
 
-# bootstrap group and country medians of the temperate-to-virulent ratio.
+# bootstrap group and country medians of the temperate-to-virulent ratio
 lifestyle.boot.res <- get_row_median(
   data = lifestyle.counts,
   num_iter = MAX.ITER,
@@ -153,7 +159,7 @@ lifestyle.boot.res.by.country <- get_row_median(
   )
 pal.size <- nrow(lifestyle.counts.t %>% filter(group == "pal"))
 # downsample each group to the number of paleofecal samples for a balanced
-# comparison.
+# comparison
 lifestyle.boot.res.downsample <- get_row_median(
   data = lifestyle.counts,
   num_iter = MAX.ITER,
@@ -163,68 +169,66 @@ lifestyle.boot.res.downsample <- get_row_median(
   )
 
 # produce group, country, and balanced-group violin plots with bootstrap
-# intervals.
+# intervals
 lifestyle.voilin <- create_cat_voilins(
   data = lifestyle.boot.res,
   ci_offset = c(0.15, 0.55, 0.55),
   file_name = "contigsLifestyleByCategory",
   stable = TRUE,
-  plot_dir = contig.lifestyle.figs.dir,
+  plot_dir = figs.dir,
   cats_order = c("pal", "pre", "ind"),
   plot.title = "Temperate-to-virulent phage ratio",
   x.title = "Sample group",
   y.title = "Temperate-to-virulent phage ratio"
   )
 knitr::include_graphics(file.path(
-  contig.lifestyle.figs.dir, "contigsLifestyleByCategory.svg"
+  figs.dir, "contigsLifestyleByCategory.svg"
 ))
 readr::write_csv(
   lifestyle.voilin[[2]] %>%
     transmute(group = cat, bootstrap.median = median_value,
               lower = ymin, upper = ymax),
-  figure.output.file(contig.lifestyle.figs.dir, "contigsLifestyle.csv")
+  figure.output.file(figs.dir, "contigsLifestyle.csv")
 )
 lifestyle.voilin.by.country <- create_cat_voilins(
   data = lifestyle.boot.res.by.country,
   ci_offset = 0.3,
   file_name = "contigsLifestyleByPopulation",
   stable = TRUE,
-  plot_dir = contig.lifestyle.figs.dir,
-  cats_order = c("AUT", "AWC", "BMS", "ZAF", "ZAP",
-                 "FJI", "MDG", "MEX", "NPL", "PER", "TZA",
-                 "CHN", "DNK", "ESP", "USA"),
+  plot_dir = figs.dir,
+  cats_order = LIFESTYLE.POPULATION.ORDER,
   plot.title = "Temperate-to-virulent phage ratio",
   x.title = "Sample origin",
   y.title = "Temperate-to-virulent phage ratio"
   )
 knitr::include_graphics(file.path(
-  contig.lifestyle.figs.dir, "contigsLifestyleByPopulation.svg"
+  figs.dir, "contigsLifestyleByPopulation.svg"
 ))
 readr::write_csv(
   lifestyle.voilin.by.country[[2]] %>%
     transmute(population = cat, bootstrap.median = median_value,
               lower = ymin, upper = ymax),
-  figure.output.file(contig.lifestyle.figs.dir, "contigsLifestyleByPopulation.csv")
+  figure.output.file(figs.dir, "contigsLifestyleByPopulation.csv")
 )
 lifestyle.voilin.downsampled <- create_cat_voilins(
   data = lifestyle.boot.res.downsample,
   ci_offset = c(0.15, 0.55, 0.55),
   file_name = "contigsLifestyleDownsampled",
   stable = TRUE,
-  plot_dir = contig.lifestyle.figs.dir,
+  plot_dir = figs.dir,
   cats_order = c("pal", "pre", "ind"),
   plot.title = "Temperate-to-virulent phage ratio",
   x.title = "Sample group",
   y.title = "Temperate-to-virulent phage ratio"
   )
 knitr::include_graphics(file.path(
-  contig.lifestyle.figs.dir, "contigsLifestyleDownsampled.svg"
+  figs.dir, "contigsLifestyleDownsampled.svg"
 ))
 readr::write_csv(
   lifestyle.voilin.downsampled[[2]] %>%
     transmute(group = cat, bootstrap.median = median_value,
               lower = ymin, upper = ymax),
-  figure.output.file(contig.lifestyle.figs.dir, "contigsLifestyleDownsampled.csv")
+  figure.output.file(figs.dir, "contigsLifestyleDownsampled.csv")
 )
 
 
@@ -245,7 +249,7 @@ Unknown-lifestyle exclusions are reported in each plot caption.
 
 ```{r versioned-contig-VFDB-analysis, results='asis'}
 cat("### Phage-level lifestyle and VFDB statistics\n\nThe unit in these descriptive comparisons is one predicted phage contig,\nwhich is not necessarily a complete phage genome. Both statistics use the\nsame qualifying set of VFDB hits from all bacterial-mode Prokka CDS calls\nafter the full-sequence\nE-value, score, and bias thresholds have been applied. Unknown lifestyle\nclassifications remain in the source table but are excluded from these\nknown-lifestyle summaries.", "\n\n")
-# read and validate one threshold-consistent row per predicted phage contig.
+# read and validate one threshold-consistent row per predicted phage contig
 phage.columns <- c(
   "category", "origin", "sample", "contig_id", "lifestyle",
   "contig_length", "total_bacterial_orfs", "ec_labeled_orfs",
@@ -263,11 +267,16 @@ validate.vf.pool(phage.vf.stats, vfdb.version)
 
 ```{r contig-orf-counts}
 # count Prokka ORFs across all lifestyles after excluding BEL and ENG
-contig.orf.counts <- phage.vf.stats %>%
+contig.sample.orf.counts <- phage.vf.stats %>%
   filter(!origin %in% EXCLUDED.ORIGINS) %>%
   summarise(
     total_orfs = sum(total_bacterial_orfs),
     ec_orfs = sum(ec_labeled_orfs),
+    .by = c(sample, category, origin)
+  )
+contig.orf.counts <- contig.sample.orf.counts %>%
+  summarise(
+    total_orfs = sum(total_orfs), ec_orfs = sum(ec_orfs),
     .by = c(category, origin)
   )
 readr::write_csv(
@@ -276,7 +285,7 @@ readr::write_csv(
       total_orfs = sum(total_orfs), ec_orfs = sum(ec_orfs), .by = category
     ) %>%
     arrange(match(category, c("pal", "pre", "ind"))),
-  figure.output.file(contig.figure4.dir, "contigsOrfCountsByCategory.csv")
+  figure.output.file(figs.dir, "contigsOrfCountsByCategory.csv")
 )
 readr::write_csv(
   contig.orf.counts %>%
@@ -285,7 +294,7 @@ readr::write_csv(
     ) %>%
     rename(population = origin) %>%
     arrange(population),
-  figure.output.file(contig.figure4.dir, "contigsOrfCountsByPopulation.csv")
+  figure.output.file(figs.dir, "contigsOrfCountsByPopulation.csv")
 )
 ```
 
@@ -306,10 +315,9 @@ cat(paste(
 ))
 contig.category.paths <- run.contig.category.analysis(
   vfdb.input.paths[["orfs"]], phage.vf.stats, vf.reference,
-  contig.full.pool.figs.dir,
-  excluded.origins = EXCLUDED.ORIGINS, downsample = TRUE,
-  downsampling.directory = contig.downsampling.figs.dir,
-  examples.directory = contig.examples.figs.dir
+  contig.composition.dir, excluded.origins = EXCLUDED.ORIGINS,
+  downsample = TRUE, downsampling.directory = contig.downsampling.dir,
+  examples.directory = contig.examples.dir
 )
 knitr::include_graphics(contig.category.paths)
 rm(phage.vf.stats)
@@ -320,7 +328,7 @@ invisible(gc())
 ```{r sample-vf-preparation, results='asis'}
 cat("### Per-ORF prevalence\n\nAll bacterial-mode Prokka proteins are searched, including hypothetical\nand named non-EC proteins. Alignments are filtered with stringent\nE-value, score, and bias thresholds. For each sample and ORF, only the\nbest-ranked qualifying hit is retained, then counts are completed with zeros\nfor samples lacking a hit.", "\n\n")
 # filter to qualifying VFDB alignments and retain the dominant hit per
-# sample--ORF pair before tabulating counts.
+# sample--ORF pair before tabulating counts
 sample.vf.stats <- read.csv(
   vfdb.input.paths[["sample.stats"]]
 )
@@ -331,7 +339,7 @@ if (anyDuplicated(sample.vf.stats$sample)) {
 sample.vf.stats <- sample.vf.stats %>%
   filter(!origin %in% EXCLUDED.ORIGINS,
          !sample %in% c("pal.ENG_LG4560.69", "pal.AUT_2612"))
-# use pooled sample totals for prevalence and sample eligibility.
+# use pooled sample totals for prevalence and sample eligibility
 vf.prot.counts <- sample.vf.stats %>%
   filter(total_bacterial_orfs > MIN_TOTAL_ORFS) %>%
   transmute(sample, vfdb.count = qualifying_vf_orfs,
@@ -354,7 +362,7 @@ vf.prot.counts.t$proportion <- as.numeric(vf.prot.counts.t$proportion)
 ```{r prevalence-sample-cohort, results='asis'}
 # compare eligible samples' lifestyle ratios with their VFDB-hit ORF
 # prevalence. Each sample must pass both the lifestyle total (>100) and
-# total bacterial ORFs (>MIN_TOTAL_ORFS) eligibility filters used above.
+# total bacterial ORFs (>MIN_TOTAL_ORFS) eligibility filters used above
 lifestyle.vf.plot.data <- lifestyle.counts.t %>%
   rownames_to_column("sample") %>%
   transmute(
@@ -399,7 +407,7 @@ vf.prevalence.bootstrap.data <- lifestyle.vf.plot.data %>%
   select(sample, vf_orf_prevalence) %>%
   pivot_wider(names_from = sample, values_from = vf_orf_prevalence)
 
-# bootstrap medians of qualifying VFDB-hit ORFs per bacterial-mode Prokka ORF.
+# bootstrap medians of qualifying VFDB-hit ORFs per bacterial-mode Prokka ORF
 vf.prot.boot.res <- get_row_median(
   data = vf.prevalence.bootstrap.data,
   num_iter = MAX.ITER,
@@ -415,7 +423,7 @@ vf.prot.boot.res.by.country <- get_row_median(
            "FJI", "MEX", "MDG", "TZA", "NPL", "PER")
   )
 pal.size.vf.prot <- sum(lifestyle.vf.plot.data$group == "pal")
-# balance the bootstrap resampling size to the paleofecal group.
+# balance the bootstrap resampling size to the paleofecal group
 pal.size.vf.prot.boot.res.downsample <- get_row_median(
   data = vf.prevalence.bootstrap.data,
   num_iter = MAX.ITER,
@@ -424,33 +432,33 @@ pal.size.vf.prot.boot.res.downsample <- get_row_median(
   max_resample = pal.size.vf.prot
   )
 
-# produce group, country, and balanced-group prevalence violin plots.
+# produce group, country, and balanced-group prevalence violin plots
 vf.prot.voilin <- create_cat_voilins(
   data = vf.prot.boot.res,
   ci_offset = c(0.15, 0.55, 0.55),
   file_name = "contigsVFOrfsPerAllOrfs",
   stable = TRUE,
-  plot_dir = contig.prevalence.figs.dir,
+  plot_dir = contig.prevalence.dir,
   cats_order = c("pal", "pre", "ind"),
   plot.title = "Qualifying VFDB-hit ORFs / all Prokka ORFs",
   x.title = "Sample group",
   y.title = "Qualifying VFDB-hit ORFs / all Prokka ORFs"
   )
 knitr::include_graphics(file.path(
-  contig.prevalence.figs.dir, "contigsVFOrfsPerAllOrfs.svg"
+  contig.prevalence.dir, "contigsVFOrfsPerAllOrfs.svg"
 ))
 readr::write_csv(
   vf.prot.voilin[[2]] %>%
     transmute(group = cat, bootstrap.median = median_value,
               lower = ymin, upper = ymax),
-  figure.output.file(contig.prevalence.figs.dir, "contigsVFOrfsPerAllOrfs.csv")
+  figure.output.file(contig.prevalence.dir, "contigsVFOrfsPerAllOrfs.csv")
 )
 vf.prot.voilin.by.country <- create_cat_voilins(
   data = vf.prot.boot.res.by.country,
   ci_offset = 0.3,
   file_name = "contigsVFOrfsPerAllOrfsByPopulation",
   stable = TRUE,
-  plot_dir = contig.prevalence.figs.dir,
+  plot_dir = contig.prevalence.dir,
   cats_order = c("AUT", "AWC", "BMS", "ZAF", "ZAP",
                  "FJI", "MDG", "MEX", "NPL", "PER", "TZA",
                  "CHN", "DNK", "ESP", "USA"),
@@ -459,38 +467,101 @@ vf.prot.voilin.by.country <- create_cat_voilins(
   y.title = "Qualifying VFDB-hit ORFs / all Prokka ORFs"
   )
 knitr::include_graphics(file.path(
-  contig.prevalence.figs.dir, "contigsVFOrfsPerAllOrfsByPopulation.svg"
+  contig.prevalence.dir, "contigsVFOrfsPerAllOrfsByPopulation.svg"
 ))
 readr::write_csv(
   vf.prot.voilin.by.country[[2]] %>%
     transmute(population = cat, bootstrap.median = median_value,
               lower = ymin, upper = ymax),
-  figure.output.file(contig.prevalence.figs.dir,
-                     "contigsVFOrfsPerAllOrfsByPopulation.csv")
+  figure.output.file(
+    contig.prevalence.dir, "contigsVFOrfsPerAllOrfsByPopulation.csv"
+  )
 )
 vf.prot.voilin.downsampled <- create_cat_voilins(
   data = pal.size.vf.prot.boot.res.downsample,
   ci_offset = c(0.15, 0.55, 0.55),
   file_name = "contigsVFOrfsPerAllOrfsDownsampled",
   stable = TRUE,
-  plot_dir = contig.prevalence.figs.dir,
+  plot_dir = contig.prevalence.dir,
   cats_order = c("pal", "pre", "ind"),
   plot.title = "Qualifying VFDB-hit ORFs / all Prokka ORFs",
   x.title = "Sample group",
   y.title = "Qualifying VFDB-hit ORFs / all Prokka ORFs"
   )
 knitr::include_graphics(file.path(
-  contig.prevalence.figs.dir, "contigsVFOrfsPerAllOrfsDownsampled.svg"
+  contig.prevalence.dir, "contigsVFOrfsPerAllOrfsDownsampled.svg"
 ))
 readr::write_csv(
   vf.prot.voilin.downsampled[[2]] %>%
     transmute(group = cat, bootstrap.median = median_value,
               lower = ymin, upper = ymax),
-  figure.output.file(contig.prevalence.figs.dir,
-                     "contigsVFOrfsPerAllOrfsDownsampled.csv")
+  figure.output.file(
+    contig.prevalence.dir, "contigsVFOrfsPerAllOrfsDownsampled.csv"
+  )
 )
 
 
+```
+
+## EC-labeled ORFs among all Prokka ORFs
+
+Each lifestyle-eligible sample with at least one Prokka ORF contributes one
+fraction, calculated after pooling EC-labeled and total Prokka ORF counts across
+all its contigs. The plots show the median and 95% percentile interval of 1,000
+bootstrap medians drawn with replacement. For the balanced category comparison,
+each draw uses the number of eligible paleofecal samples in every category.
+
+```{r sample-ec-orf-fraction}
+ec.orf.samples <- contig.sample.orf.counts %>%
+  semi_join(rownames_to_column(lifestyle.counts.t, "sample"), by = "sample") %>%
+  filter(total_orfs > 0) %>%
+  mutate(ec.fraction = ec_orfs / total_orfs)
+if (anyDuplicated(ec.orf.samples$sample)) {
+  stop("EC ORF fractions require one category and population per sample")
+}
+
+ec.paleo.size <- sum(ec.orf.samples$category == "pal")
+ec.category.order <- c("pal", "pre", "ind")
+ec.populations <- sort(unique(ec.orf.samples$origin))
+ec.population.order <- union(
+  intersect(LIFESTYLE.POPULATION.ORDER, ec.populations), ec.populations
+)
+ec.comparisons <- list(
+  list(suffix = "", labels = ec.orf.samples$category,
+       order = ec.category.order, column = "group", x = "Sample group"),
+  list(suffix = "ByPopulation", labels = ec.orf.samples$origin,
+       order = ec.population.order, column = "population", x = "Sample origin"),
+  list(suffix = "Downsampled", labels = ec.orf.samples$category,
+       order = ec.category.order, column = "group", x = "Sample group",
+       size = ec.paleo.size)
+)
+ec.bootstraps <- withr::with_seed(123, lapply(ec.comparisons, function(spec) {
+  get_row_median(
+    matrix(ec.orf.samples$ec.fraction, nrow = 1),
+    num_iter = MAX.ITER, row_num = 1, cats = spec$order,
+    max_resample = spec$size, group_labels = spec$labels
+  )
+}))
+
+ec.stems <- paste0(
+  "contigsECOrfsPerAllOrfs", vapply(ec.comparisons, `[[`, "", "suffix")
+)
+ec.plot.label <- "EC-labeled ORFs / all Prokka ORFs"
+for (i in seq_along(ec.comparisons)) {
+  spec <- ec.comparisons[[i]]
+  ec.violin <- create_cat_voilins(
+    ec.bootstraps[[i]], ci_offset = 0.3, file_name = ec.stems[i],
+    plot_dir = contig.ec.dir, cats_order = spec$order, stable = TRUE,
+    plot.title = ec.plot.label, x.title = spec$x, y.title = ec.plot.label
+  )
+  readr::write_csv(
+    ec.violin[[2]] %>%
+      transmute(!!spec$column := cat, bootstrap.median = median_value,
+                lower = ymin, upper = ymax),
+    figure.output.file(contig.ec.dir, paste0(ec.stems[i], ".csv"))
+  )
+}
+knitr::include_graphics(file.path(contig.ec.dir, paste0(ec.stems, ".svg")))
 ```
 
 ## SourceTracker attribution of coprolite samples
@@ -505,7 +576,7 @@ more strongly represented.
 
 ```{r plot-source-tracker-results}
 # read SourceTracker's estimated source proportions and their standard
-# deviations.
+# deviations
 mixing.props <- read.table(
   file = paste0(data.dir, "/sourcetracker_output/mixing_proportions.txt"),
   header = 1, sep = "\t") %>%
@@ -519,10 +590,7 @@ mixing.sds
 ```
 
 ```{r plot-mixing-proportions-from-sourcetracker}
-# create the output directory and reshape SourceTracker estimates into a
-# sample-by-source table.
-source.tracker.fig.dir <- figs.dir
-
+# reshape SourceTracker estimates into a sample-by-source table
 get.sample.label <- function(sample.id) {
   sub("^([^_]+)_([^_]+).*", "\\1_\\2", sample.id)
 }
@@ -544,7 +612,7 @@ sds.long <- mixing.sds %>%
   )
 
 # join proportions to their standard deviations, order source categories, and
-# bound displayed uncertainty intervals to the probability scale.
+# bound displayed uncertainty intervals to the probability scale
 source.levels <- c("Industrial", "NonIndustrial", "Soil", "Unknown")
 source.labels <- c("Industrial", "Non-industrial", "Soil", "Unknown")
 source.colors <- RColorBrewer::brewer.pal(9, "Greys")[c(8, 6, 4, 2)]
@@ -558,7 +626,7 @@ mixing.df <- props.long %>%
     ymax = pmin(1, prop + sd)
   )
 
-# plot source proportions with plus-or-minus-one-standard-deviation intervals.
+# plot source proportions with plus-or-minus-one-standard-deviation intervals
 dodge.width <- 0.8
 mixing.prop.plot <- ggplot(
   mixing.df,
@@ -603,7 +671,7 @@ mixing.prop.plot <- ggplot(
 
 ggsave(
   filename = figure.output.file(
-    source.tracker.fig.dir, "sourcetrackerMixingProportions.svg"
+    figs.dir, "sourcetrackerMixingProportions.svg"
   ),
   plot = mixing.prop.plot,
   height = 8,
@@ -612,7 +680,7 @@ ggsave(
 knitr::include_graphics(file.path(figs.dir, "sourcetrackerMixingProportions.svg"))
 
 # for the log-scale plot, replace zeros and zero-bounded intervals with half
-# the smallest observed nonzero proportion so they can be displayed.
+# the smallest observed nonzero proportion so they can be displayed
 min.nonzero.prop <- min(mixing.df$prop[mixing.df$prop > 0], na.rm = TRUE)
 log.floor <- min.nonzero.prop / 2
 
@@ -668,7 +736,7 @@ mixing.log.plot <- ggplot(
 
 ggsave(
   filename = figure.output.file(
-    source.tracker.fig.dir, "sourcetrackerMixingProportionsLog10.svg"
+    figs.dir, "sourcetrackerMixingProportionsLog10.svg"
   ),
   plot = mixing.log.plot,
   height = 8,
@@ -677,7 +745,7 @@ ggsave(
 knitr::include_graphics(file.path(figs.dir, "sourcetrackerMixingProportionsLog10.svg"))
 
 # calculate log10 ratios for modern-versus-soil and non-industrial-versus-
-# industrial contributions using the same zero-safe floor.
+# industrial contributions using the same zero-safe floor
 source.ratio.df <- mixing.df %>%
   select(sample, source, prop) %>%
   pivot_wider(names_from = source, values_from = prop) %>%
@@ -748,7 +816,7 @@ source.ratio.plot <- ggplot(
 
 ggsave(
   filename = figure.output.file(
-    source.tracker.fig.dir, "sourcetrackerLog10Ratios.svg"
+    figs.dir, "sourcetrackerLog10Ratios.svg"
   ),
   plot = source.ratio.plot,
   height = 8,
@@ -777,7 +845,7 @@ source.ratio.summary
 
 readr::write_csv(
   source.ratio.summary,
-  file = figure.output.file(source.tracker.fig.dir, "sourcetrackerProportionsSummary.csv")
+  file = figure.output.file(figs.dir, "sourcetrackerProportionsSummary.csv")
 )
 ```
 

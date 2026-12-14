@@ -9,7 +9,7 @@
 import gzip
 from pathlib import Path
 
-# support both pipeline entrypoints and repository-qualified package imports.
+# support both pipeline entrypoints and repository-qualified package imports
 if __package__ and "." in __package__:
     from ..collect_phage_vf_stats.parse_gff_lines import parse_gff_lines
 else:

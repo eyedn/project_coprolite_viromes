@@ -6,7 +6,7 @@
 ###############################################################################
 
 
-# generate informative files by annotating contigs file 
+# generate informative files by annotating contigs file
 annotate_contigs() {
 	local sample=$1
 	local contigs_file=$2

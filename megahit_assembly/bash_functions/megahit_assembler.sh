@@ -7,7 +7,7 @@
 
 
 # contains the megahit command to assemble fastq/fasta files,
-# then maps reads back to contigs and runs PyDamage to filter poor contigs.
+# then maps reads back to contigs and runs PyDamage to filter poor contigs
 megahit_assembler() {
     # args
     local output_dir="$1"
@@ -113,7 +113,8 @@ megahit_assembler() {
         echo "$(timestamp): WARNING: no PyDamage results CSV found"
     fi
 
-    # 4) create final *_all_contigs.fa filtered by PyDamage (keep unfiltered copy)
+    # 4) create final *_all_contigs.fa filtered by PyDamage (keep unfiltered
+    # copy)
     cp -f "$contigs_raw" "$final_all_unfiltered"
 
     # prefer the official filtered CSV name; fall back to unfiltered CSV
@@ -132,7 +133,8 @@ megahit_assembler() {
         return 0
     fi
 
-    # extract contig IDs to keep from CSV (header-robust: 'reference' or 'contig')
+    # extract contig IDs to keep from CSV (header-robust: 'reference' or
+    # 'contig')
     awk -F',' '
         NR==1 {
             for (i=1;i<=NF;i++) { h[tolower($i)]=i }

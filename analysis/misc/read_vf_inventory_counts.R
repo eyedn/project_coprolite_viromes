@@ -5,7 +5,7 @@
 ###############################################################################
 
 
-# stream only provenance and count fields; keep accumulated counts, not ORFs.
+# stream only provenance and count fields; keep accumulated counts, not ORFs
 read.vf.inventory.counts <- function(path, version, samples,
                                       chunk.size = 100000L) {
   column.types <- readr::cols_only(

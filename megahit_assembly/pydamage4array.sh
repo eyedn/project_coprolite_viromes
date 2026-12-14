@@ -8,10 +8,10 @@
 
 set -euo pipefail
 
-# keep this — you source your helper funcs
+# load shared shell helpers
 for FILE in "${VIROME_CODE_DIR:-$HOME/project_coprolite_viromes}"/general_bash_functions/* ; do source "$FILE" ; done
 
-# environment as before
+# activate the quality-control environment
 activate_environment qc || exit 1
 
 usage() {
@@ -79,7 +79,8 @@ if [[ -z "${pydmg_thresh}" || "${pydmg_thresh}" == "-" ]]; then
     pydmg_thresh="0.5"
 fi
 
-# sample ID default derived from contigs filename (strip common fasta extensions)
+# sample ID default derived from contigs filename (strip common fasta
+# extensions)
 if [[ -z "${sample_id_in}" || "${sample_id_in}" == "-" ]]; then
     sample_id="$(basename "$contigs" | sed 's/\.[Ff][Aa]\([Ss][Tt]\)\{0,1\}[Aa]*$//')"
 else

@@ -37,7 +37,7 @@ prepare.checkv.sample.vf <- function(data) {
     stop("Invalid CheckV sample identifiers")
   }
 
-  # sum counts across all genomes, including zero-hit and zero-ORF genomes.
+  # sum counts across all genomes, including zero-hit and zero-ORF genomes
   samples <- data %>%
     mutate(sample.id = paste0(category, ".", origin, "_", sample)) %>%
     group_by(checkv.filter, sample.id, sample, category, origin,

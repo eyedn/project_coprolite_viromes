@@ -32,12 +32,6 @@ data_dir="$project_dir/data/indiv_contig_stats"
 stats_file="$contigs_dir/${origin}_${sample}_assembly/${origin}_${sample}_log.txt"
 csv_path="$data_dir/${origin}_${sample}_contig_stats.csv"
 
-# check if assembly was already complete for this sample
-# if ls $csv_path 1> /dev/null 2>&1; then
-# 	echo "$(timestamp): get_indiv_contig_stats: final contigs file already created"
-# 	return 0
-# fi
-
 # check if download was already complete for this sample
 if ls $stats_file 1> /dev/null 2>&1; then
 	echo "$(timestamp): get_indiv_contig_stats: stats file found"

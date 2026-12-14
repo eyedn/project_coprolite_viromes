@@ -13,6 +13,9 @@ downsampling. BEL and ENG are excluded from every analysis and graph.
 ## Analysis setup
 
 ```{r setup, include=FALSE}
+# Aydin Karatas
+# Project Coprolite Viromes
+
 BASE.DIR <- "~/Documents/ucla/research/project_coprolite_viromes/analysis/"
 knitr::opts_chunk$set(root.dir = BASE.DIR)
 
@@ -38,10 +41,22 @@ figs.dir <- getOption(
   "coprolite.figs.dir",
   paste0(
     "~/Documents/ucla/research/project_coprolite_viromes_NOT_CODE/",
-    "output20261207"
+    "outputs"
   )
 )
 configure.figure.output(figs.dir, "checkv")
+checkv.composition.dir <- figure.output.directory(
+  figs.dir, "genomesVFComposition"
+)
+checkv.downsampling.dir <- figure.output.directory(
+  figs.dir, "genomesVFDownsampledComposition"
+)
+checkv.examples.dir <- figure.output.directory(
+  checkv.downsampling.dir, "genomesVFDownsamplingExamples"
+)
+checkv.annotations.dir <- figure.output.directory(
+  figs.dir, "genomesVFAnnotations"
+)
 EXCLUDED.ORIGINS <- c("BEL", "ENG")
 ```
 
@@ -52,7 +67,7 @@ provenance. Genome identities and biological sample identifiers must agree
 before any analyses are run. Only conservative trimming is retained.
 
 ```{r versioned-complete-CheckV-analysis, results='asis'}
-# use regenerated set A tables and validate their provenance.
+# use regenerated set A tables and validate their provenance
 checkv.input.paths <- file.path(data.dir, c(
   metadata = "checkv_genome_metadata_VFDB_setA.csv",
   features = "checkv_genome_features_VFDB_setA.csv",
@@ -81,17 +96,6 @@ checkv.required.columns <- list(
 )
 analysis.categories <- c("pal", "pre", "ind")
 conservative.filter <- "conservative"
-checkv.figure4.dir <- figure.output.directory(figs.dir,
-  "figure4_subplotsAndData")
-checkv.full.pool.figs.dir <- figure.output.directory(
-  checkv.figure4.dir, "genomesVFComposition"
-)
-checkv.downsampling.figs.dir <- figure.output.directory(
-  checkv.figure4.dir, "genomesVFDownsampledComposition"
-)
-checkv.maps.figs.dir <- figure.output.directory(
-  checkv.figure4.dir, "genomesVFAnnotations"
-)
 
 read.checkv.bundle <- function(bundle) {
   table.paths <- checkv.input.paths
@@ -226,7 +230,7 @@ readr::write_csv(
       .by = category
     ) %>%
     arrange(match(category, analysis.categories)),
-  figure.output.file(checkv.figure4.dir, "genomesOrfCountsByCategory.csv")
+  figure.output.file(figs.dir, "genomesOrfCountsByCategory.csv")
 )
 ```
 
@@ -271,7 +275,7 @@ VF-present genomes, red segments show VF-absent genomes, and labels give raw
 genome counts, including zeros.
 
 ```{r genome-VF-presence-absence, results='asis', fig.width=10, fig.height=7}
-# count each validated genome once using its CheckV-table lifestyle.
+# count each validated genome once using its CheckV-table lifestyle
 vf.genome.data <- vf.plot.data %>%
   mutate(lifestyle = normalize.checkv.lifestyle(checkv.lifestyle))
 vf.genome.excluded <- vf.genome.data %>%
@@ -286,7 +290,7 @@ if (any(!vf.genome.data$category %in% analysis.categories)) {
   stop("Genome VF presence/absence has an unexpected category")
 }
 
-# complete both statuses; empty bars cannot be interpreted as proportions.
+# complete both statuses; empty bars cannot be interpreted as proportions
 vf.genome.counts <- vf.genome.data %>%
   filter(lifestyle %in% c("lytic", "temperate")) %>%
   { bind_rows(., mutate(., lifestyle = "all")) } %>%
@@ -338,7 +342,7 @@ vf.genome.counts <- vf.genome.counts %>%
     orf_pool = "all_bacterial_prokka_cds"
   )
 
-# explicit rectangle bounds keep present below absent without stack defaults.
+# explicit rectangle bounds keep present below absent without stack defaults
 vf.genome.presence.plot <- ggplot(vf.genome.counts) +
   geom_rect(
     data = filter(vf.genome.counts, segment.count > 0L),
@@ -395,7 +399,7 @@ vf.genome.presence.plot <- ggplot(vf.genome.counts) +
     legend.position = "bottom"
   ) + guides(fill = guide_legend(nrow = 3, byrow = TRUE))
 
-# export the descriptive counts and plot with full-pool provenance.
+# export the descriptive counts and plot with full-pool provenance
 vf.genome.output.stem <-
   "genomesVFPresenceAbsenceByCategoryAndLifestyle"
 
@@ -406,18 +410,18 @@ write.csv(
       checkv.filter, vfdb_version, orf_pool
     ),
   figure.output.file(
-    checkv.full.pool.figs.dir, paste0(vf.genome.output.stem, "Summary.csv")
+    checkv.composition.dir, paste0(vf.genome.output.stem, "Summary.csv")
   ),
   row.names = FALSE
 )
 ggsave(
   figure.output.file(
-    checkv.full.pool.figs.dir, paste0(vf.genome.output.stem, ".svg")
+    checkv.composition.dir, paste0(vf.genome.output.stem, ".svg")
   ),
   plot = vf.genome.presence.plot, width = 10, height = 7
 )
 knitr::include_graphics(figure.output.file(
-  checkv.full.pool.figs.dir, paste0(vf.genome.output.stem, ".svg")
+  checkv.composition.dir, paste0(vf.genome.output.stem, ".svg")
 ))
 ```
 
@@ -478,16 +482,16 @@ vf.mapped.stem <- "genomesVFCompositionByCategoryAndLifestyle"
 write.csv(
   vf.mapped.composition,
   figure.output.file(
-    checkv.full.pool.figs.dir, paste0(vf.mapped.stem, ".csv")
+    checkv.composition.dir, paste0(vf.mapped.stem, ".csv")
   ),
   row.names = FALSE
 )
 ggsave(
-  figure.output.file(checkv.full.pool.figs.dir,
-                     paste0(vf.mapped.stem, ".svg")),
-       plot = vf.mapped.plot, width = 12, height = 8)
+  figure.output.file(checkv.composition.dir, paste0(vf.mapped.stem, ".svg")),
+  plot = vf.mapped.plot, width = 12, height = 8
+)
 knitr::include_graphics(figure.output.file(
-  checkv.full.pool.figs.dir, paste0(vf.mapped.stem, ".svg")
+  checkv.composition.dir, paste0(vf.mapped.stem, ".svg")
 ))
 
 ```
@@ -520,7 +524,7 @@ for (type in c("Composition", "PresenceAbsence")) {
   summary <- summary %>% mutate(vfdb_version = "VFDB_setA",
     orf_pool = "all_bacterial_prokka_cds")
   stem <- paste0(vf.downsampling.stem, type, "ByCategoryAndLifestyle")
-  write.csv(summary, figure.output.file(checkv.downsampling.figs.dir,
+  write.csv(summary, figure.output.file(checkv.downsampling.dir,
     paste0(stem, "Summary.csv")), row.names = FALSE)
   if (type == "PresenceAbsence") {
     means <- summary %>% mutate(group = category,
@@ -531,7 +535,7 @@ for (type in c("Composition", "PresenceAbsence")) {
       mean = TRUE) + labs(
         title = "Mean downsampled CheckV genome VF presence/absence",
         subtitle = "VFDB set A; conservative; mapped_only")
-    path <- figure.output.file(checkv.downsampling.figs.dir,
+    path <- figure.output.file(checkv.downsampling.dir,
       paste0(stem, ".svg"))
     ggsave(path, plot = plot, width = 11, height = 8)
     vf.downsampling.presence.path <- path
@@ -545,10 +549,9 @@ for (type in c("Composition", "PresenceAbsence")) {
     example <- draws %>% filter(.data$iteration == .env$iteration) %>%
       mutate(group = category, layout = "category_lifestyle",
         vfdb_version = "VFDB_setA", orf_pool = "all_bacterial_prokka_cds")
-    directory <- file.path(checkv.downsampling.figs.dir,
-      "genomesVFDownsamplingExamples", sprintf("%02d", iteration))
-    suffix <- sprintf("_%02d", iteration)
-    write.csv(example, figure.output.file(directory,
+    suffix <- sprintf("%02d", iteration)
+    example.dir <- figure.output.directory(checkv.examples.dir, suffix)
+    write.csv(example, figure.output.file(example.dir,
       paste0(stem, "Summary", suffix, ".csv")), row.names = FALSE)
     plot <- if (type == "Composition") {
       create.vf.composition(example, vf.category.colors, separate = TRUE)
@@ -557,7 +560,7 @@ for (type in c("Composition", "PresenceAbsence")) {
       if (type == "Composition") "VF-category composition" else {
         "VF presence/absence"
       }), subtitle = "VFDB set A; conservative; mapped_only")
-    ggsave(figure.output.file(directory, paste0(stem, suffix, ".svg")),
+    ggsave(figure.output.file(example.dir, paste0(stem, suffix, ".svg")),
       plot = plot, width = 11, height = 8)
   }
 }
@@ -607,7 +610,7 @@ Products and original VF descriptions are reproduced without inferring a
 function for hypothetical proteins.
 
 ```{r top-VF-genome-maps, results='asis', fig.width=20, fig.height=90}
-# read the complete viral-CDS supplement; existing filtered exports stay intact.
+# read the complete viral-CDS supplement; existing filtered exports stay intact
 viral.cds.path <- file.path(data.dir, "checkv_viral_cds_conservative.csv")
 if (!file.exists(viral.cds.path)) {
   stop(
@@ -630,7 +633,7 @@ checkv.gene.features <- read.delim(
   na.strings = c("NA", ""), colClasses = c(contig_id = "character")
 ) %>% semi_join(checkv.metadata %>% transmute(contig_id = genome.id),
                  by = "contig_id")
-# select genomes before checking whether the optional CheckV track matches.
+# select genomes before checking whether the optional CheckV track matches
 vf.genome.maps <- prepare.checkv.genome.maps(
   vf.plot.data, checkv.metadata, checkv.features, viral.cds, vf.reference,
   selection.by = "mapped"
@@ -663,26 +666,25 @@ vf.top.genome.separate <- create.checkv.genome.map(
 # export the three-track map and complete annotation table
 write.csv(
   vf.top.genome.annotations,
-  figure.output.file(checkv.maps.figs.dir, "genomesVFAnnotationSummary.csv"),
+  figure.output.file(
+    checkv.annotations.dir, "genomesVFAnnotationSummary.csv"
+  ),
   row.names = FALSE, na = ""
 )
 ggsave(
-  figure.output.file(
-    checkv.maps.figs.dir,
-    "genomesVFAnnotation.svg"
-  ),
+  figure.output.file(checkv.annotations.dir, "genomesVFAnnotation.svg"),
   plot = vf.top.genome.separate, width = 20, height = 90, limitsize = FALSE
 )
 print(knitr::kable(vf.top.genome.selection, row.names = FALSE))
 cat("\n\n")
 knitr::include_graphics(figure.output.file(
-  checkv.maps.figs.dir, "genomesVFAnnotation.svg"
+  checkv.annotations.dir, "genomesVFAnnotation.svg"
 ))
 
-# print every plotted feature, keeping each genome's table together.
+# print every plotted feature, keeping each genome's table together
 for (genome in vf.top.genome.selection$genome.id) {
   cat("\n\n#### ", genome, "\n\n", sep = "")
-  # keep large annotation tables as raw HTML during Pandoc conversion.
+  # keep large annotation tables as raw HTML during Pandoc conversion
   cat('\n\n```{=html}\n<div style="overflow-x: auto;">\n')
   print(knitr::kable(
     vf.top.genome.annotations %>% filter(genome.id == genome),

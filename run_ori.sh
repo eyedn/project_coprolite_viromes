@@ -13,11 +13,11 @@ cd "$VIROME_CODE_DIR"
 for FILE in general_bash_functions/* ; do source $FILE ; done
 
 
-# paleo samples labeled as pal-{location} :
+# paleo samples labeled as pal-{location}
 #       pal-AUT pal-AWC pal-BEL pal-BMS pal-ENG pal-ZAF pal-ZAP
-# industrial samples labeled as ind-{location} :
+# industrial samples labeled as ind-{location}
 #       ind-CHN ind-DNK ind-ESP ind-USA
-# pre-industrial samples labeled as pre-{location} :
+# pre-industrial samples labeled as pre-{location}
 #       pre-FJI pre-MDG pre-MEX pre-PER pre-TZA
 valid_ori=( pal-AUT pal-AWC pal-BEL pal-BMS pal-ENG pal-ZAF pal-ZAP \
             ind-CHN ind-DNK ind-ESP ind-USA \
@@ -52,7 +52,7 @@ for arg in "${args[@]}"; do
   fi
 done
 
-# validate resources and manifests before submission.
+# validate resources and manifests before submission
 if [ "$origin" = "all" ] || [[ "$origin" = checkv-* ]]; then
     total_samples=1
 else

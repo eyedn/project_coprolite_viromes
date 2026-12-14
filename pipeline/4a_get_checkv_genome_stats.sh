@@ -51,7 +51,7 @@ for version in VFDB_setA VFDB_setB; do
         "$project_dir" --vfdb-version "$version"
 done
 
-# supplement filtered features with every conservative viral CDS for maps.
+# supplement filtered features with every conservative viral CDS for maps
 python3 "${script_dir}/data_wrangling/export_checkv_viral_cds.py" \
     "$project_dir" "${project_dir}/data/checkv_viral_cds_conservative.csv"
 

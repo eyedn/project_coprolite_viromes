@@ -5,7 +5,7 @@
 ###############################################################################
 
 
-# pool covered and total phage-contig bases within each sample.
+# pool covered and total phage-contig bases within each sample
 pool.phage.vf.coverage <- function(data, exclusions = character()) {
   required.columns <- c(
     "sample", "contig_length", "vf_covered_bases"

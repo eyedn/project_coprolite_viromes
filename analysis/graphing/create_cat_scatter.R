@@ -30,7 +30,6 @@ create_cat_scatter <- function(data, file_name, plot_dir) {
       plot.margin = margin(20, 5, 20, 20, "points"),
       axis.title.x = element_blank(),
       axis.title.y = element_blank(),
-      # axis.text.x = element_blank(),
       axis.text.y = element_text(size = 14, color = "black",
                                  face = "bold", hjust = -0.5),
       panel.grid.major = element_blank(),

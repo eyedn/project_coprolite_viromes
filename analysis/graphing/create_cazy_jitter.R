@@ -54,7 +54,6 @@ create_cazy_jitter <- function(data, file_name, plot_dir) {
     geom_point(aes(fill = cat), color = "black", pch = 21, size = 4,
                position = position_jitterdodge(jitter.width = 0.55,
                                                dodge.width = 0.85)) +
-    # geom_violin(aes(color = cat), fill = "white") +
     geom_boxplot(outlier.shape = NA, aes(color = cat), fill = "white") +
     scale_fill_manual(labels = c("Paleosample", "Pre-Industrial", "Industrial"),
                       values = rev(brewer.pal(9, "Greys")[c(3,5,8)])) +

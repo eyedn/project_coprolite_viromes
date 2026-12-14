@@ -20,8 +20,7 @@ remove_human_reads() {
 		return 0
 	fi
 
-	# check if paired or unpaired reads trimmed; proceed with...
-	#	removing reads that map to reference human genome
+	# check read layout before removing human reads
 	mkdir -p ${fastq_clean_dir}/${id}
 	if [ -f "${fastq_trimmed_dir}/${id}/${id}_val_1.fq.gz" ] && \
 	[ -f "${fastq_trimmed_dir}/${id}/${id}_val_2.fq.gz" ]; then
@@ -32,7 +31,6 @@ remove_human_reads() {
 			-2 ${fastq_trimmed_dir}/${id}/${id}_val_2.fq.gz \
 			--un-conc-gz ${fastq_clean_dir}/${id}/${id}_R%.fastq.gz \
 			-S /dev/null
-			# -S ${fastq_clean_dir}/${id}/${id}_SAMPLE_mapped_and_unmapped.sam
 	elif [ -f "${fastq_trimmed_dir}/${id}/${id}_trimmed.fq.gz" ]; then
 		$bowtie2 \
 			-p $num_cores \
@@ -40,7 +38,6 @@ remove_human_reads() {
 			-U ${fastq_trimmed_dir}/${id}/${id}_trimmed.fq.gz \
 			--un-gz ${fastq_clean_dir}/${id}/${id}_RU.fastq.gz \
 			-S /dev/null
-			# -S ${fastq_clean_dir}/${id}/${id}_SAMPLE_mapped_and_unmapped.sam
 	else
 		echo "$(timestamp): remove_human_reads: ERROR! trimmed fastq files not found"
 		exit 1
@@ -55,8 +52,7 @@ remove_human_reads() {
 		ls ${fastq_clean_dir}/${id}
 	fi
 
-	# check if paired or unpaired reads clearned; proceed with...
-	#	...saving trimmed reads data
+	# check read layout before collecting cleaned read statistics
 	if ls ${fastq_clean_dir}/${id}/*_R1.fastq.gz 1> /dev/null 2>&1; then
 		num_1=$($seqtk comp ${fastq_clean_dir}/${id}/${id}_R1.fastq.gz | wc -l)
 		num_2=$($seqtk comp ${fastq_clean_dir}/${id}/${id}_R2.fastq.gz | wc -l)

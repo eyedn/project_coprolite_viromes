@@ -65,14 +65,15 @@ for id in $accession_ids; do
 	echo "===================================================================================================="
 	echo "$(timestamp): download: quality control fastq files: $origin; $sample; $id"
 	echo "===================================================================================================="
-	# quality control uses trim-galore to remove adapters and low quality sequences
+	# quality control uses trim-galore to remove adapters and low quality
+	# sequences
 	quality_control "$id" "$fastq_raw_dir" "$fastq_trimmed_dir" "$fastq_stats" "$num_cores"
 
 	# remove human reads from fastq files
 	echo "===================================================================================================="
 	echo "$(timestamp): download: remove human dna from trimmed reads: $origin; $sample; $id"
 	echo "===================================================================================================="
-	# host removal uses bowtie2 
+	# host removal uses bowtie2
 	remove_human_reads "$id" "$fastq_trimmed_dir" "$fastq_clean_dir" "$fastq_stats" "$num_cores"
 
 	echo "$(timestamp): download: pre-processing complete for $id"

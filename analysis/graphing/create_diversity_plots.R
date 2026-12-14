@@ -19,10 +19,7 @@ create_diversity_plots <- function(data, div_index, file_name, plot_dir) {
     geom_point(aes(fill = Group), color = "black", pch = 21, size = 4, 
                position = position_jitterdodge(jitter.width = 0.55,
                                                dodge.width = 0.85)) +
-    # geom_violin(aes(color = Group), fill = "white") +
-    # geom_boxplot(outlier.shape = NA, aes(color = Group), fill = "white") +
     labs(title = plot_title, x = "Group", y = plot_y_lab) +
-    # scale_y_continuous(limits = c(6, 7)) +
     theme_minimal()
   
   # save image to svg file

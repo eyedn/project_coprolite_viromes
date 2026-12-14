@@ -1,11 +1,11 @@
 ###############################################################################
-#   aydin Karatas
-#   project Coprolite Viromes
+#   Aydin Karatas
+#   Project Coprolite Viromes
 #   prepare_checkv_vf_summaries.R
 ###############################################################################
 
 prepare.checkv.vf.summaries <- function(stats, vf, category.names) {
-  # reconcile every genome before constructing overlapping descriptive strata.
+  # reconcile every genome before constructing overlapping descriptive strata
   invisible(prepare.checkv.vf.composition(stats, vf, category.names))
   keys <- c("checkv.filter", "genome.id")
   counts <- vf %>% group_by(across(all_of(keys))) %>%

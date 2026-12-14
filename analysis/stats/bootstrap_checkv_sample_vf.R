@@ -5,7 +5,7 @@
 ###############################################################################
 
 
-# the report sets the RNG seed before calling this sample-resampling helper.
+# the report sets the RNG seed before calling this sample-resampling helper
 bootstrap.checkv.sample.vf <- function(data, group.column, group.order,
                                      draws, resample.size = NULL) {
   if (anyDuplicated(data$sample.id) ||
@@ -19,7 +19,7 @@ bootstrap.checkv.sample.vf <- function(data, group.column, group.order,
     }
     draw.size <- if (is.null(resample.size)) length(values) else resample.size
     replicate(draws, {
-      # index sampling also preserves singleton numeric observations exactly.
+      # index sampling also preserves singleton numeric observations exactly
       indices <- sample.int(length(values), draw.size, replace = TRUE)
       median(values[indices])
     })

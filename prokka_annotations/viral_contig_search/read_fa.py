@@ -32,7 +32,8 @@ def read_contigs(fa_file: typing.TextIO, contigs: typing.List[contig.Contig] = [
                     existing_labels.add(line_data[0][1:])
                 skip_sequence = False
                 contigs.append(contig.Contig(line_data))
-            # line without ">" contain sequence info related to the current label
+            # line without ">" contain sequence info related to the current
+            # label
             elif not skip_sequence:
                 contigs[-1].append_to_sequence(curr_line)
 
