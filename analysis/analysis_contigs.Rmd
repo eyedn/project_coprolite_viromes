@@ -48,6 +48,7 @@ figs.dir <- getOption(
   )
 )
 configure.figure.output(figs.dir, "contigs")
+supp.tables.dir <- figure.output.directory(figs.dir, "suppTables")
 contig.composition.dir <- figure.output.directory(
   figs.dir, "contigsVFComposition"
 )
@@ -140,6 +141,31 @@ lifestyle.counts <- t(lifestyle.counts)
 lifestyle.counts.t <- as.data.frame(t(lifestyle.counts))
 lifestyle.counts.t$group <- sub("\\..*$", "", rownames(lifestyle.counts.t))
 lifestyle.counts.t$country <- sub("^[^.]+\\.([A-Za-z]{3}).*$", "\\1", rownames(lifestyle.counts.t))
+
+# export the same eligible samples and unadjusted ratios used by Figure 3a
+sample.ids <- names(read.csv(
+  file.path(data.dir, "lifestyle_counts.csv"),
+  row.names = 1, check.names = FALSE, nrows = 0
+))
+sample.ids <- setNames(sample.ids, make.names(sample.ids, unique = TRUE))
+supp.lifestyle <- lifestyle.counts.t %>%
+  rownames_to_column("sample") %>%
+  transmute(
+    sample_id = unname(sample.ids[sample]),
+    cohort = recode(group, pal = "Pre-modern", pre = "Non-industrialized",
+                    ind = "Industrialized"),
+    population = country,
+    temperate = temperate,
+    lytic = virulent,
+    unpredicted = total - temperate - virulent,
+    total = total,
+    temperate_to_lytic = temp_to_lyt,
+    lytic_dominated = temp_to_lyt < 1
+  )
+readr::write_csv(
+  supp.lifestyle,
+  figure.output.file(supp.tables.dir, "suppTable2Lifestyle.csv")
+)
 
 # bootstrap group and country medians of the temperate-to-virulent ratio
 lifestyle.boot.res <- get_row_median(
@@ -318,6 +344,10 @@ contig.category.paths <- run.contig.category.analysis(
   contig.composition.dir, excluded.origins = EXCLUDED.ORIGINS,
   downsample = TRUE, downsampling.directory = contig.downsampling.dir,
   examples.directory = contig.examples.dir
+)
+copy.figure.output(
+  contig.composition.dir, supp.tables.dir,
+  "contigsVFCompositionByCategoryAndLifestyleSummary.csv"
 )
 knitr::include_graphics(contig.category.paths)
 rm(phage.vf.stats)

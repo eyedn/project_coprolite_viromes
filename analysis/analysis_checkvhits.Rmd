@@ -45,6 +45,7 @@ figs.dir <- getOption(
   )
 )
 configure.figure.output(figs.dir, "checkv")
+supp.tables.dir <- figure.output.directory(figs.dir, "suppTables")
 checkv.composition.dir <- figure.output.directory(
   figs.dir, "genomesVFComposition"
 )
@@ -486,6 +487,9 @@ write.csv(
   ),
   row.names = FALSE
 )
+copy.figure.output(
+  checkv.composition.dir, supp.tables.dir, paste0(vf.mapped.stem, ".csv")
+)
 ggsave(
   figure.output.file(checkv.composition.dir, paste0(vf.mapped.stem, ".svg")),
   plot = vf.mapped.plot, width = 12, height = 8
@@ -670,6 +674,9 @@ write.csv(
     checkv.annotations.dir, "genomesVFAnnotationSummary.csv"
   ),
   row.names = FALSE, na = ""
+)
+copy.figure.output(
+  checkv.annotations.dir, supp.tables.dir, "genomesVFAnnotationSummary.csv"
 )
 ggsave(
   figure.output.file(checkv.annotations.dir, "genomesVFAnnotation.svg"),

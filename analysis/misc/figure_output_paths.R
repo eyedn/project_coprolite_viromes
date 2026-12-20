@@ -29,6 +29,18 @@ figure.output.file <- function(directory, name) {
 }
 
 
+# publish exact copies of completed figure exports
+copy.figure.output <- function(source, destination, name) {
+  if (!file.copy(
+    file.path(source, name), figure.output.file(destination, name),
+    overwrite = TRUE
+  )) {
+    stop("Cannot copy figure output: ", name)
+  }
+  invisible(NULL)
+}
+
+
 # keep report intermediates outside the selected artifact tree
 configure.figure.output <- function(root, report) {
   report <- match.arg(report, c('contigs', 'checkv'))
